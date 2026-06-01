@@ -1,0 +1,34 @@
+{
+  "tiers": {
+    "t1": { "name": "Conclave (T1)", "price": 5.99, "playerSeats": 8, "count": 30 },
+    "t2": { "name": "Archmage (T2)", "price": 9.99, "playerSeats": 12, "count": 10 }
+  },
+  "wm": { "price": 4.0, "seatsPerBlock": 12, "blocks": 0 },
+  "t3": { "price": 500.0, "capSeats": 10, "sold": 0 },
+  "usage": { "emails": 18, "ops": 2000, "commands": 2000 },
+  "storage": { "t1CapMB": 250, "t2CapMB": 1024, "currentTotalGB": 0.1 },
+  "startup": [
+    { "id": "s1", "name": "AZ LLC filing fee", "desc": "AZ standard — assumption", "amount": 50.0 },
+    { "id": "s2", "name": "Northwest Registered Agent (formation)", "desc": "assumption", "amount": 39.0 },
+    { "id": "s3", "name": "AZ publication requirement", "desc": "assumption (Maricopa/Pima exempt)", "amount": 30.0 },
+    { "id": "s4", "name": "Trademark filing (USPTO TEAS, 1 class)", "desc": "assumption", "amount": 350.0 },
+    { "id": "s5", "name": "CPA initial consult", "desc": "assumption — must review T3 deferred-revenue structure", "amount": 300.0 }
+  ],
+  "recurring": [
+    { "id": "r1", "name": "Northwest statutory agent", "desc": "$125/yr ÷ 12 — assumption", "amount": 10.0 },
+    { "id": "r2", "name": "Vercel Pro base", "desc": "Image 4 — >5% of MRR until ~$400 MRR", "amount": 20.0 },
+    { "id": "r9", "name": "Claude Code (Max)", "desc": "$200/mo flat — >5% of MRR until ~$4,000 MRR", "amount": 200.0 },
+    { "id": "r3", "name": "Resend base", "desc": "free tier", "amount": 0.0 },
+    { "id": "r4", "name": "Upstash Redis base", "desc": "free tier", "amount": 0.0 },
+    { "id": "r5", "name": "Prisma Postgres base", "desc": "free tier", "amount": 0.0 },
+    { "id": "r6", "name": "Domain: arcaneconclave.com", "desc": "Image 1 ($11.25/yr)", "amount": 0.94 },
+    { "id": "r7", "name": "Domain: gmhub.dev", "desc": "Image 2 ($13/yr)", "amount": 1.08 },
+    { "id": "r8", "name": "Domain: gmhub.app", "desc": "Image 3 ($15/yr)", "amount": 1.25 }
+  ],
+  "scaling": [
+    { "id": "c1", "name": "Resend overage", "desc": "Image 7 — free 3,000/mo", "scaleType": "metered", "usageKey": "emails", "freeAllow": 3000, "unit": 1000, "rate": 0.9, "usageNoun": "emails" },
+    { "id": "c2", "name": "Prisma ops overage", "desc": "Image 5 — free 100K/mo (first ceiling ~50 GMs)", "scaleType": "metered", "usageKey": "ops", "freeAllow": 100000, "unit": 1000, "rate": 0.008, "usageNoun": "ops" },
+    { "id": "c3", "name": "Upstash command overage", "desc": "Image 6 — free 500K/mo, PAYG rate", "scaleType": "metered", "usageKey": "commands", "freeAllow": 500000, "unit": 100000, "rate": 0.2, "usageNoun": "commands" },
+    { "id": "c4", "name": "Prisma storage overage", "desc": "Image 5 — free 500 MB total", "scaleType": "storage", "freeGB": 0.5, "rate": 2.0 }
+  ]
+}
