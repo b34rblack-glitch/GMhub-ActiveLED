@@ -1,0 +1,7 @@
+[
+  { "ordinal": 1, "name": "Register the transport-mode choices setting", "status": "running", "commitSha": "", "verifySummary": "" },
+  { "ordinal": 2, "name": "Scheme-aware URL resolution in getWledUri()", "status": "pending", "commitSha": "", "verifySummary": "" },
+  { "ordinal": 3, "name": "Empty-field handling + debounced, GM-only error surfacing in httpPost", "status": "pending", "commitSha": "", "verifySummary": "" },
+  { "ordinal": 4, "name": "Add i18n keys in en + de (parity)", "status": "pending", "commitSha": "", "verifySummary": "" },
+  { "ordinal": 5, "name": "Update README transport documentation", "status": "pending", "commitSha": "", "verifySummary": "" }
+]

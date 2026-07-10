@@ -91,6 +91,38 @@ class DigiTableInitiativeLED {
       default: ''
     });
 
+    // Transport mode: how the module reaches the WLED controller. WLED
+    // itself has no native TLS, so the `https` scheme targets a GM-run
+    // reverse proxy in front of WLED (see README). `auto` derives the
+    // scheme from the Foundry page protocol, so plain-HTTP worlds behave
+    // exactly as before with no configuration. The scheme is applied to
+    // the single shared `wled-ip` host field (this selector only chooses
+    // http vs https); the value is read fresh at call time, so a change
+    // takes effect on the next combat frame with no reload.
+    game.settings.register(this.ID, 'transport-mode', {
+      // Localized display name for the transport-mode dropdown.
+      name: `${this.I18N}.settings.transport-mode.Name`,
+      // Localized help text shown under the dropdown.
+      hint: `${this.I18N}.settings.transport-mode.Hint`,
+      // World-scoped: every client agrees on the transport scheme.
+      scope: 'world',
+      // `true` renders it in the standard settings dialog.
+      config: true,
+      // `choices` requires a String setting; Foundry renders a <select>
+      // and localizes each label through the i18n keys below.
+      type: String,
+      // The selectable options. Keys are the stored values; the string
+      // values are i18n keys Foundry localizes into the dropdown labels.
+      choices: {
+        auto: `${this.I18N}.settings.transport-mode.Choices.auto`,
+        http: `${this.I18N}.settings.transport-mode.Choices.http`,
+        https: `${this.I18N}.settings.transport-mode.Choices.https`
+      },
+      // Default to `auto` (a valid choice key) — matches the page scheme,
+      // so plain-HTTP installs are unchanged.
+      default: 'auto'
+    });
+
     // Legacy DM seat ID setting. Retained for backwards compatibility
     // with the original module. Not consulted by the current render logic
     // but still surfaced in the settings UI so old configurations remain
