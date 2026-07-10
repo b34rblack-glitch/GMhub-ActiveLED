@@ -215,15 +215,46 @@ class DigiTableInitiativeLED {
   // ---- WLED helpers -----------------------------------------------------
   // Pure I/O helpers that talk to the WLED HTTP JSON API.
 
-  // Build the WLED JSON API endpoint URL from the stored IP setting.
-  // Returns `null` when no IP is configured so callers can short-circuit.
+  // Resolve the WLED JSON API endpoint from the stored host + transport mode.
+  // Both settings are read fresh on every call so a settings change takes
+  // effect on the next combat frame with no reload (no caching).
+  //
+  // Returns a descriptor `{ url, scheme, host }`:
+  //   - `scheme` is the effective scheme ('http' | 'https') — explicit when
+  //     the mode is forced, otherwise derived from the Foundry page protocol
+  //     ('auto' → https when the page is HTTPS, else http). It is computed
+  //     even when the host is empty so callers can decide whether an empty
+  //     field should warn (https) or stay a silent no-op (http).
+  //   - `host` is the normalized host (may include a port).
+  //   - `url` is the built `<scheme>://<host>/json`, or `null` when the host
+  //     field is empty so callers can short-circuit.
+  //
+  // Host normalization trims whitespace and strips any scheme prefix and
+  // trailing slashes the GM may have pasted, then the chosen scheme is
+  // reapplied — so a pasted `http://1.2.3.4` never becomes
+  // `https://http://1.2.3.4/json`. A port (`host:8080`) is preserved. For a
+  // bare `host[:port]` value on a plain-HTTP page in Auto mode, the result is
+  // byte-identical to the previous hardcoded `http://<ip>/json`.
   static getWledUri() {
-    // Read the stored IP/hostname value from settings.
-    const ip = game.settings.get(this.ID, 'wled-ip');
-    // No IP means the module hasn't been configured yet — bail out.
-    if (!ip) return null;
-    // WLED exposes its REST API at /json on plain HTTP.
-    return `http://${ip}/json`;
+    // Read the stored host/IP and the transport mode fresh (no caching).
+    const raw = game.settings.get(this.ID, 'wled-ip');
+    // Missing setting (very old worlds) defaults to 'auto'.
+    const mode = game.settings.get(this.ID, 'transport-mode') ?? 'auto';
+    // Effective scheme: explicit override, else derive from the page. On a
+    // plain-HTTP page Auto yields 'http', matching the pre-transport behavior.
+    const scheme = mode === 'http' || mode === 'https'
+      ? mode
+      : (window.location?.protocol === 'https:' ? 'https' : 'http');
+    // Normalize the host: trim, strip any pasted `scheme://` prefix, then
+    // strip trailing slashes. A bare host[:port] passes through unchanged.
+    const host = String(raw ?? '')
+      .trim()
+      .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+      .replace(/\/+$/, '');
+    // Empty host → no URL; the effective scheme still travels back so the
+    // caller can warn (https) or no-op silently (http).
+    const url = host ? `${scheme}://${host}/json` : null;
+    return { url, scheme, host };
   }
 
   // Send a JSON payload to the WLED controller. All WLED commands the
@@ -231,8 +262,8 @@ class DigiTableInitiativeLED {
   // this single function so error handling and missing-config behavior
   // live in one place.
   static async httpPost(payload) {
-    // Resolve the WLED JSON endpoint; null = no IP configured.
-    const url = this.getWledUri();
+    // Resolve the WLED JSON endpoint; url is null when no host is configured.
+    const { url } = this.getWledUri();
     // Without an endpoint there is nowhere to send to; silently no-op.
     if (!url) return;
     // Wrap the network call so a downed controller doesn't break Foundry.
