@@ -1,0 +1,54 @@
+{
+  "stage": "implementing",
+  "outcome": "stage-done",
+  "stepsPassed": 5,
+  "stepsTotal": 5,
+  "summary": "HTTPS-safe WLED transport built end-to-end: transport-mode setting, scheme-aware URL builder, empty-field + throttled GM-only notifications, en/de i18n parity, README docs. All 5 steps committed and independently verified.",
+  "stepResults": [
+    {
+      "ordinal": 1,
+      "name": "Register the transport-mode choices setting",
+      "status": "passed",
+      "verifySummary": "transport-mode registered (String choices auto/http/https, default auto, config:true, I18N root)",
+      "commitSha": "29c4188",
+      "filesToModify": ["scripts/digitable-initiative-led.js"],
+      "attempt": 1
+    },
+    {
+      "ordinal": 2,
+      "name": "Scheme-aware URL resolution in getWledUri()",
+      "status": "passed",
+      "verifySummary": "bare-host http byte-identical; https branch flips scheme; settings read fresh (no caching)",
+      "commitSha": "d830550",
+      "filesToModify": ["scripts/digitable-initiative-led.js"],
+      "attempt": 1
+    },
+    {
+      "ordinal": 3,
+      "name": "Empty-field handling + debounced, GM-only error surfacing in httpPost",
+      "status": "passed",
+      "verifySummary": "throttled GM-only notify; empty https warns, empty http silent no-op; catch logs+notifies; all paths non-throwing",
+      "commitSha": "09a9dbb",
+      "filesToModify": ["scripts/digitable-initiative-led.js"],
+      "attempt": 1
+    },
+    {
+      "ordinal": 4,
+      "name": "Add i18n keys in en + de (parity)",
+      "status": "passed",
+      "verifySummary": "5 transport-mode + 2 Notifications keys in both langs; wled-ip.Hint filled host/IP-only; parity 30/30; real German; Chancel intact",
+      "commitSha": "ef0d395",
+      "filesToModify": ["lang/en.json", "lang/de.json"],
+      "attempt": 1
+    },
+    {
+      "ordinal": 5,
+      "name": "Update README transport documentation",
+      "status": "passed",
+      "verifySummary": "three modes + host/IP-only field + reverse-proxy/host-root/cert caveats documented; HTTPS users no longer told to downgrade",
+      "commitSha": "61db94a",
+      "filesToModify": ["README.md"],
+      "attempt": 1
+    }
+  ]
+}
