@@ -215,6 +215,58 @@ class DigiTableInitiativeLED {
   // ---- WLED helpers -----------------------------------------------------
   // Pure I/O helpers that talk to the WLED HTTP JSON API.
 
+  // How long (ms) to suppress a repeat of the same notification. Combat
+  // turn changes fire often, so a downed controller must not spam the GM.
+  static NOTIFY_THROTTLE_MS = 10000;
+  // Content-keyed throttle state: i18n key → last-shown timestamp (ms).
+  // Distinct messages throttle independently; the map is pruned on every
+  // call so it can never grow unbounded.
+  static _notifyTimes = new Map();
+
+  // Surface a transport problem to the GM as a throttled, GM-only toast.
+  //
+  // GM-only: the WLED write path currently runs on EVERY connected client
+  // (the combat hooks have no GM guard — see the README note), so an
+  // unguarded notification would pop on every player's screen. We gate on
+  // the active-GM check the migration already uses. NOTE for the operator:
+  // the deeper issue is that the write itself runs on all clients; gating
+  // the whole write GM-only is a behavior change beyond this task's scope,
+  // so ONLY the notifications are gated here.
+  //
+  // Throttled + non-throwing: LED failures must never break combat, so any
+  // error from the notification layer is swallowed.
+  static notify(level, i18nKey) {
+    // Only the canonical GM client ever shows LED-transport notifications.
+    if (game.user !== game.users?.activeGM) return;
+    // UI may not be ready in every context; bail rather than throw.
+    const notifications = ui?.notifications;
+    if (!notifications) return;
+    // Current time for the content-keyed throttle window.
+    const now = Date.now();
+    // Last time this exact message was shown (undefined = never).
+    const last = this._notifyTimes.get(i18nKey);
+    // Within the window → suppress the repeat.
+    if (last !== undefined && now - last < this.NOTIFY_THROTTLE_MS) return;
+    // Record this showing so repeats inside the window are suppressed.
+    this._notifyTimes.set(i18nKey, now);
+    // Prune expired entries so the throttle map stays bounded.
+    for (const [key, ts] of this._notifyTimes) {
+      if (now - ts >= this.NOTIFY_THROTTLE_MS) this._notifyTimes.delete(key);
+    }
+    // Emit the toast. Pass the i18n KEY with `{ localize: true }` so Foundry
+    // localizes it, and `console: false` because the caller already logs the
+    // raw error detail. Wrapped so a UI-layer error can never break combat.
+    try {
+      // `.warn` for advisory messages (missing config), `.error` otherwise.
+      const fn = level === 'warn' ? notifications.warn : notifications.error;
+      // `.call` preserves the `notifications` receiver.
+      fn.call(notifications, i18nKey, { localize: true, console: false });
+    } catch (err) {
+      // Last-resort: log and swallow — never propagate to the combat hook.
+      console.error(`${this.ID} |`, err?.message ?? err);
+    }
+  }
+
   // Resolve the WLED JSON API endpoint from the stored host + transport mode.
   // Both settings are read fresh on every call so a settings change takes
   // effect on the next combat frame with no reload (no caching).
@@ -262,10 +314,21 @@ class DigiTableInitiativeLED {
   // this single function so error handling and missing-config behavior
   // live in one place.
   static async httpPost(payload) {
-    // Resolve the WLED JSON endpoint; url is null when no host is configured.
-    const { url } = this.getWledUri();
-    // Without an endpoint there is nowhere to send to; silently no-op.
-    if (!url) return;
+    // Resolve the WLED JSON endpoint. `url` is null when the host field is
+    // empty; `scheme` is the effective scheme even in that empty case.
+    const { url, scheme } = this.getWledUri();
+    // Empty host field: decide by effective scheme.
+    if (!url) {
+      // https means the GM is behind TLS and almost certainly wants the
+      // strip — but hasn't configured the endpoint. Nudge them (throttled,
+      // GM-only). On plain http, stay silent and no-op exactly as before so
+      // we never nag a GM who simply has no LED strip.
+      if (scheme === 'https') {
+        this.notify('warn', `${this.I18N}.Notifications.ConfigureEndpoint`);
+      }
+      // Nothing to send in either case.
+      return;
+    }
     // Wrap the network call so a downed controller doesn't break Foundry.
     try {
       // Issue the POST with a JSON body. WLED's API is plain JSON-over-HTTP.
@@ -283,9 +346,12 @@ class DigiTableInitiativeLED {
         throw new Error(`Error during POST request: ${response.statusText}`);
       }
     } catch (error) {
-      // Log the failure but never throw — combat must continue even if
-      // the LED hardware is offline.
+      // Log the raw failure detail — never throw, combat must continue even
+      // if the LED hardware is offline (or a mixed-content / TLS block hit).
       console.error(`${this.ID} |`, error.message);
+      // Also surface a throttled, GM-only toast so a silent HTTPS/mixed-content
+      // failure isn't invisible to the operator.
+      this.notify('error', `${this.I18N}.Notifications.TransportFailed`);
     }
   }
 
