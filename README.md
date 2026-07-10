@@ -39,7 +39,19 @@ Once your WLED is on the network and reachable via its IP/hostname, you're ready
 
 ### 1. Point the module at your WLED controller
 
-**Game Settings → Configure Settings → DigiTable - Initiative LED → WLED IP Address.** Enter the controller's IP (e.g. `192.168.1.50`).
+**Game Settings → Configure Settings → DigiTable - Initiative LED → WLED IP Address.** Enter the controller's host or IP **only** — no scheme and no path (e.g. `192.168.1.50`, or `192.168.1.50:8080` if WLED is on a non-default port). Don't include `http://` or a trailing `/json`; the module adds those. The **Transport mode** setting below chooses whether the module reaches that address over `http` or `https`.
+
+#### Transport mode
+
+Because Foundry runs the WLED write in your browser, the browser's mixed-content policy blocks a plain `http://` call whenever Foundry itself is served over HTTPS. **Transport mode** picks the scheme so the frames still land:
+
+- **Auto** (default) — match Foundry's own scheme: `https` when Foundry is served over TLS, otherwise `http`. On a plain-HTTP LAN this behaves exactly as the module always has, with no configuration change. Leave it here unless you have a reason to override.
+- **Force HTTP** — always use `http://`, regardless of Foundry's scheme.
+- **Force HTTPS** — always use `https://`.
+
+**HTTPS needs a reverse proxy.** WLED has no built-in TLS, so `https` (via Auto-on-HTTPS or Force HTTPS) must point at a **TLS-terminating reverse proxy** (nginx, Caddy, etc.) that fronts WLED and serves it at the host **root** — the module appends `/json`, so the proxy must forward `/json` through to the controller. Put the proxy's hostname (not WLED's raw IP) in the address field.
+
+**The proxy's certificate must be browser-trusted.** A browser `fetch` to a proxy with a self-signed or otherwise untrusted certificate fails just like a mixed-content block, and there is no in-page way to bypass it. Use a certificate your browser already trusts (e.g. one from your internal CA or a real domain via Let's Encrypt); a bare self-signed cert will not work.
 
 ### 2. Define your seats
 
@@ -87,8 +99,8 @@ WLED commands are issued from the active GM client only, so players don't all ha
 
 ## Troubleshooting
 
-- **Nothing happens when combat starts** — check that the WLED IP setting is filled in and the controller is reachable (`http://<ip>/` should load WLED's UI in your browser).
-- **Mixed-content blocked in the browser** — if you serve Foundry over HTTPS, the browser will refuse to call `http://` WLED endpoints. Run Foundry on plain HTTP on the LAN, or front WLED with an HTTPS proxy.
+- **Nothing happens when combat starts** — check that the WLED address setting is filled in and the endpoint is reachable in your browser. On plain HTTP that's `http://<ip>/` (WLED's own UI); on an HTTPS setup it's `https://<proxy-host>/` (your reverse proxy in front of WLED). Also confirm **Transport mode** matches your setup (see [Transport mode](#transport-mode) above). If the address field is empty on an HTTPS world, the module now surfaces a "configure the endpoint" notice to the GM.
+- **Serving Foundry over HTTPS** — the browser's mixed-content policy blocks a plain `http://` WLED call from an HTTPS page. You no longer have to downgrade Foundry to HTTP: leave **Transport mode** on **Auto** (or set **Force HTTPS**) and point the address field at a **TLS-terminating reverse proxy** that fronts WLED at the host root (the module appends `/json`). The proxy's certificate must be **browser-trusted** — a self-signed cert fails the same way, with no in-page bypass — so install a certificate your browser already trusts. When a write fails (offline controller, blocked scheme, or untrusted cert) the GM now gets a throttled error toast instead of a silent console-only failure.
 - **A whole stretch of LEDs stays dark mid-combat** — that range isn't claimed by any seat. Open **Configure seats** and either grow a seat's range or add a new seat to cover it.
 - **The "next" LED is wrong** — Foundry's `Combat#nextCombatant` skips defeated combatants. If you want a different rule, raise an issue.
 
