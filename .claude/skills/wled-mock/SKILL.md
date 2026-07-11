@@ -32,7 +32,7 @@ POST /json  on=true bri=255 segs=6  ░░██░░░░  (current=seat1 red
 ## What it accepts
 
 The mock implements only the surface the module actually uses, derived
-from `scripts/digitable-initiative-led.js`:
+from `scripts/gmhub-activeled.js`:
 
 - `POST /json` with body `{ on, bri, seg: { i: [[r,g,b], ...] } }`
 - `POST /json` with body `{ on: false }`

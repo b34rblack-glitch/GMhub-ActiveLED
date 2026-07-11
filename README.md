@@ -1,4 +1,4 @@
-# DigiTable – Initiative LED
+# GMhub ActiveLED
 
 **Light up your game table — literally.**
 
@@ -42,7 +42,7 @@ git clone https://github.com/b34rblack-glitch/GMhub-ActiveLED
 
 ### 1. Connect to your lights
 
-Open **Game Settings → Configure Settings → DigiTable - Initiative LED** and enter your WLED controller's address in **WLED IP Address** — just the IP or hostname, e.g. `192.168.1.50` (add a port like `192.168.1.50:8080` only if you changed WLED's default). Leave **Transport mode** on **Auto** — it just works for typical home setups. If you access Foundry over HTTPS, see [Using Foundry over HTTPS](#using-foundry-over-https) below.
+Open **Game Settings → Configure Settings → GMhub ActiveLED** and enter your WLED controller's address in **WLED IP Address** — just the IP or hostname, e.g. `192.168.1.50` (add a port like `192.168.1.50:8080` only if you changed WLED's default). Leave **Transport mode** on **Auto** — it just works for typical home setups. If you access Foundry over HTTPS, see [Using Foundry over HTTPS](#using-foundry-over-https) below.
 
 ### 2. Map out your seats
 
@@ -100,6 +100,10 @@ If you access Foundry through a secure `https://` address, browsers won't let th
 3. Enter the proxy's hostname (not WLED's raw IP) in the **WLED IP Address** setting and leave **Transport mode** on **Auto**.
 
 If you're hosting Foundry on your local network over plain HTTP, you can skip all of this — the default settings just work.
+
+## Upgrading from "DigiTable - Initiative LED"
+
+GMhub ActiveLED is the new name of this module (formerly *DigiTable - Initiative LED*). Because the module's internal ID changed with the rename, Foundry treats it as a new module: install it from the manifest URL above, enable it, and re-enter your settings (WLED address, seats, and actor assignments). You can then disable and remove the old module.
 
 ## Credits
 

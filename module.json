@@ -1,7 +1,7 @@
 {
-  "id": "foundryvtt-digitable-initiative-led",
-  "title": "DigiTable - Initiative LED",
-  "description": "This module controls the inititive LEDs on our digital table",
+  "id": "gmhub-activeled",
+  "title": "GMhub ActiveLED",
+  "description": "Turn a WLED LED strip into a physical initiative tracker for your table: each player's seat lights up on their combat turn, with a second color showing who is up next.",
   "authors": [
     {
       "name": "McUles",
@@ -13,10 +13,10 @@
     }
   ],
   "scripts": [
-    "scripts/digitable-initiative-led.js"
+    "scripts/gmhub-activeled.js"
   ],
   "styles": [
-    "styles/digitable-initiative-led.css"
+    "styles/gmhub-activeled.css"
   ],
   "languages": [
     {
@@ -34,8 +34,8 @@
     "minimum": "12",
     "verified": "14"
   },
-  "url": "https://github.com/b34rblack-glitch/FoundryVTT-digitable-initiative-led",
-  "manifest": "https://github.com/b34rblack-glitch/FoundryVTT-digitable-initiative-led/raw/main/module.json",
-  "version": "1.3.0",
-  "download": "https://github.com/b34rblack-glitch/FoundryVTT-digitable-initiative-led/archive/refs/heads/main.zip"
+  "url": "https://github.com/b34rblack-glitch/GMhub-ActiveLED",
+  "manifest": "https://github.com/b34rblack-glitch/GMhub-ActiveLED/raw/main/module.json",
+  "version": "2.0.0",
+  "download": "https://github.com/b34rblack-glitch/GMhub-ActiveLED/archive/refs/heads/main.zip"
 }

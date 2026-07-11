@@ -1,5 +1,5 @@
 {
-  "FoundryVTT-digitable-initiative-led": {
+  "gmhub-activeled": {
     "settings": {
       "wled-ip": {
         "Name": "WLED IP Adresse",
@@ -22,7 +22,7 @@
         "Name": "Platz-Konfiguration",
         "Hint": "Weise jedem Platz einen expliziten LED-Bereich (inklusiv, z. B. 0–15) auf dem Streifen zu und wähle die Farben für den aktuellen und den nächsten Kämpfer.",
         "Label": "Plätze konfigurieren",
-        "Title": "DigiTable - Platz-Konfiguration",
+        "Title": "GMhub ActiveLED - Platz-Konfiguration",
         "SeatHeader": "Platz",
         "NameLabel": "Platzname",
         "NamePlaceholder": "Name (optional)",
@@ -44,11 +44,11 @@
     },
     "Button": {
       "Save": "Speichern",
-      "Chancel": "Abbrechen"
+      "Cancel": "Abbrechen"
     },
     "Notifications": {
-      "TransportFailed": "DigiTable: WLED-Controller nicht erreichbar. Prüfe die Adresse, den Transportmodus und (bei HTTPS) den Reverse-Proxy sowie dessen Zertifikat.",
-      "ConfigureEndpoint": "DigiTable: Es ist keine WLED-Adresse konfiguriert. Trage Host oder IP des WLED-Controllers in den Moduleinstellungen ein, um den LED-Streifen anzusteuern."
+      "TransportFailed": "GMhub ActiveLED: WLED-Controller nicht erreichbar. Prüfe die Adresse, den Transportmodus und (bei HTTPS) den Reverse-Proxy sowie dessen Zertifikat.",
+      "ConfigureEndpoint": "GMhub ActiveLED: Es ist keine WLED-Adresse konfiguriert. Trage Host oder IP des WLED-Controllers in den Moduleinstellungen ein, um den LED-Streifen anzusteuern."
     }
   }
 }
