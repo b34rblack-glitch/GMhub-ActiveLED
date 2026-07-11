@@ -1,113 +1,114 @@
-# DigiTable - Initiative LED (Foundry VTT v14)
+# GMhub ActiveLED
 
-A Foundry VTT module that drives a [WLED](https://kno.wled.ge/) LED strip from your combat turn order. The strip becomes a physical initiative tracker for a table-based game: each player has a "seat" on the strip, and during combat the active combatant's seat lights up in one color while the on-deck combatant's seat lights up in another.
+**Light up your game table — literally.**
 
-> **Fork notice.** This is a fork of [mcules/FoundryVTT-digitable-initiative-led](https://github.com/mcules/FoundryVTT-digitable-initiative-led). All the original hardware design, idea, and v0.x–v1.0 implementation are by **McUles** — the original repository had been inactive for ~3 years and stopped working on modern Foundry, so this fork picks the work back up. Huge thanks to McUles for the project; if you got value from this module, please go star the upstream too.
->
-> This fork adds Foundry VTT v14 compatibility, a configurable per-seat LED layout (variable LED count per seat, addressable by explicit ranges), and a "next combatant" highlight in addition to the current-combatant one.
+This Foundry VTT module turns an inexpensive LED strip into a physical initiative tracker for your in-person games. Give each player a "seat" on the strip, and during combat the lights do the talking:
 
-## Hardware
+- 🔴 The **active player's** seat glows in the *current turn* color (red by default).
+- 🟡 The **next player's** seat glows in the *next turn* color (yellow by default) — so they can start planning.
+- ⚫ When combat ends, the lights switch off.
 
-You need:
+No more "whose turn is it?" — everyone at the table can see it at a glance, without looking at a screen.
 
-- An ESP8266 or ESP32 flashed with the [WLED firmware](https://kno.wled.ge/basics/getting-started/).
-- An addressable LED strip wired to it. The original setup used an SK6812 strip with six LEDs; any WLED-supported strip and LED count works — you'll tell the module which LEDs belong to which seat.
-- The WLED controller must be reachable on the same network as the machine that runs Foundry (the host that opens the world and runs the active GM session).
+## What you'll need
 
-Once your WLED is on the network and reachable via its IP/hostname, you're ready to configure the module.
+- An addressable LED strip (for example WS2812 or SK6812 — any strip WLED supports, with any number of LEDs).
+- An ESP8266 or ESP32 board running the free [WLED firmware](https://kno.wled.ge/basics/getting-started/) — a wonderful open-source project with a simple guided setup.
+- The WLED controller connected to the same network as the computer running Foundry VTT.
+
+That's it. Once you can open your WLED controller's page in a browser, you're ready.
 
 ## Installation
 
-### Recommended: install via manifest URL
-
-1. In Foundry's setup screen open **Add-on Modules → Install Module**.
-2. Paste this manifest URL into the **Manifest URL** field at the bottom and click **Install**:
+1. In Foundry's setup screen, open **Add-on Modules → Install Module**.
+2. Paste this manifest URL into the **Manifest URL** field and click **Install**:
    ```
-   https://github.com/b34rblack-glitch/FoundryVTT-digitable-initiative-led/raw/main/module.json
+   https://github.com/b34rblack-glitch/GMhub-ActiveLED/raw/main/module.json
    ```
-3. Enable the module inside your world from **Game Settings → Manage Modules**.
+3. Inside your world, enable the module under **Game Settings → Manage Modules**.
 
-### Manual install
+<details>
+<summary>Prefer a manual install?</summary>
 
-1. Clone or download this repository into the `modules` directory of your Foundry VTT installation:
-   ```
-   git clone https://github.com/b34rblack-glitch/FoundryVTT-digitable-initiative-led
-   ```
-2. Restart your Foundry VTT server.
-
-## Setup
-
-### 1. Point the module at your WLED controller
-
-**Game Settings → Configure Settings → DigiTable - Initiative LED → WLED IP Address.** Enter the controller's host or IP **only** — no scheme and no path (e.g. `192.168.1.50`, or `192.168.1.50:8080` if WLED is on a non-default port). Don't include `http://` or a trailing `/json`; the module adds those. The **Transport mode** setting below chooses whether the module reaches that address over `http` or `https`.
-
-#### Transport mode
-
-Because Foundry runs the WLED write in your browser, the browser's mixed-content policy blocks a plain `http://` call whenever Foundry itself is served over HTTPS. **Transport mode** picks the scheme so the frames still land:
-
-- **Auto** (default) — match Foundry's own scheme: `https` when Foundry is served over TLS, otherwise `http`. On a plain-HTTP LAN this behaves exactly as the module always has, with no configuration change. Leave it here unless you have a reason to override.
-- **Force HTTP** — always use `http://`, regardless of Foundry's scheme.
-- **Force HTTPS** — always use `https://`.
-
-**HTTPS needs a reverse proxy.** WLED has no built-in TLS, so `https` (via Auto-on-HTTPS or Force HTTPS) must point at a **TLS-terminating reverse proxy** (nginx, Caddy, etc.) that fronts WLED and serves it at the host **root** — the module appends `/json`, so the proxy must forward `/json` through to the controller. Put the proxy's hostname (not WLED's raw IP) in the address field.
-
-**The proxy's certificate must be browser-trusted.** A browser `fetch` to a proxy with a self-signed or otherwise untrusted certificate fails just like a mixed-content block, and there is no in-page way to bypass it. Use a certificate your browser already trusts (e.g. one from your internal CA or a real domain via Let's Encrypt); a bare self-signed cert will not work.
-
-### 2. Define your seats
-
-Click **Configure seats** (also under the module's settings tab). The form lets you describe how your physical strip is laid out:
-
-| Column     | Meaning                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| Seat N     | Stable index used to link an actor to a seat. Edit the other fields, not this label.     |
-| Name       | Optional label — e.g. `GM`, `Alice`, `Tank Spot`. Cosmetic; only shown in this dialog.   |
-| First LED  | The first LED index this seat owns on the strip (0-based).                              |
-| Last LED   | The last LED index this seat owns. Inclusive on both ends.                              |
-
-The example from the project description:
+Clone or download this repository into the `modules` directory of your Foundry VTT installation, then restart Foundry:
 
 ```
-Seat 0   GM       First: 0    Last: 15      → 16 LEDs (0…15) light up for the GM
-Seat 1   Alice    First: 16   Last: 20      → 5 LEDs  (16…20) light up for Alice
-Seat 2   Bob      First: 21   Last: 25      → 5 LEDs  (21…25) light up for Bob
+git clone https://github.com/b34rblack-glitch/GMhub-ActiveLED
 ```
 
-You can:
+</details>
 
-- Click **Add seat** to append a new seat (the new row's range auto-starts one LED after the highest existing `Last LED`).
-- Click the trash icon on any row to remove that seat.
-- Pick the **Current turn color** (default red) and **Next turn color** (default yellow). They apply globally — every seat uses the same two colors, driven by who's "up" and who's "on deck".
-- Use **Reset to defaults** to start over (six seats, one LED each).
+## Setup in three steps
 
-The dialog shows a live **Strip length** counter — the highest `Last LED + 1` across all seats. This is the smallest strip your config will address. If your WLED controller has more LEDs than that, the extras stay dark.
+### 1. Connect to your lights
 
-LEDs that no seat covers stay dark. Overlapping ranges are allowed; the "current" highlight always wins over "next" if both colors would touch the same LED.
+Open **Game Settings → Configure Settings → GMhub ActiveLED** and enter your WLED controller's address in **WLED IP Address** — just the IP or hostname, e.g. `192.168.1.50` (add a port like `192.168.1.50:8080` only if you changed WLED's default). Leave **Transport mode** on **Auto** — it just works for typical home setups. If you access Foundry over HTTPS, see [Using Foundry over HTTPS](#using-foundry-over-https) below.
 
-### 3. Assign actors to seats
+### 2. Map out your seats
 
-In the **Actor Directory** (left sidebar), GMs see a new fist icon ✊ next to each actor. Click it to assign that actor to a seat number. Actors without an assigned seat won't light any LEDs during their turn.
+Click **Configure seats** in the module settings. Here you describe how your strip is laid out around the table — which LEDs belong to which seat:
 
-### 4. Run combat
+| Field          | What it means                                                        |
+| -------------- | -------------------------------------------------------------------- |
+| Seat name      | An optional label, like `GM` or `Alice` — just to keep you oriented. |
+| First LED      | The first light in this seat's section (counting starts at 0).       |
+| Last LED       | The last light in this seat's section.                               |
 
-That's it. With a combat tracker open:
+For example, a table where the GM gets a wide section and two players get five lights each:
 
-- **Start combat** → strip powers on, all LEDs dark.
-- **Each turn change** → the current combatant's seat lights up in the "current" color, the next combatant's seat lights up in the "next" color. `nextCombatant` skips defeated combatants and wraps the round.
-- **End combat** → strip powers off.
+```
+Seat 0   GM       First: 0    Last: 15   → 16 lights for the GM
+Seat 1   Alice    First: 16   Last: 20   → 5 lights for Alice
+Seat 2   Bob      First: 21   Last: 25   → 5 lights for Bob
+```
 
-WLED commands are issued from the active GM client only, so players don't all hammer your controller.
+Seats can be any size, and you can add or remove them freely with **Add seat** and the trash icon. The **Strip length** counter at the bottom shows how many LEDs your layout uses — any extra lights on your strip simply stay dark.
+
+This is also where you pick your two highlight colors: **Current turn color** and **Next turn color**. They apply to the whole table, so the meaning of each color is always the same for everyone.
+
+### 3. Give each player a seat
+
+In the **Actor Directory** (left sidebar), GMs see a fist icon ✊ next to each actor. Click it and choose the seat where that player sits. Actors without a seat simply don't light anything up.
+
+## Game night
+
+Nothing else to do — just run combat as usual:
+
+- **Start combat** → the strip wakes up.
+- **Every turn** → the active combatant's seat lights up, and the on-deck combatant's seat glows in the "next" color. Defeated combatants are skipped automatically.
+- **End combat** → lights out.
+
+Only the GM's session talks to the controller, so it works the same no matter how many players are connected.
 
 ## Troubleshooting
 
-- **Nothing happens when combat starts** — check that the WLED address setting is filled in and the endpoint is reachable in your browser. On plain HTTP that's `http://<ip>/` (WLED's own UI); on an HTTPS setup it's `https://<proxy-host>/` (your reverse proxy in front of WLED). Also confirm **Transport mode** matches your setup (see [Transport mode](#transport-mode) above). If the address field is empty on an HTTPS world, the module now surfaces a "configure the endpoint" notice to the GM.
-- **Serving Foundry over HTTPS** — the browser's mixed-content policy blocks a plain `http://` WLED call from an HTTPS page. You no longer have to downgrade Foundry to HTTP: leave **Transport mode** on **Auto** (or set **Force HTTPS**) and point the address field at a **TLS-terminating reverse proxy** that fronts WLED at the host root (the module appends `/json`). The proxy's certificate must be **browser-trusted** — a self-signed cert fails the same way, with no in-page bypass — so install a certificate your browser already trusts. When a write fails (offline controller, blocked scheme, or untrusted cert) the GM now gets a throttled error toast instead of a silent console-only failure.
-- **A whole stretch of LEDs stays dark mid-combat** — that range isn't claimed by any seat. Open **Configure seats** and either grow a seat's range or add a new seat to cover it.
-- **The "next" LED is wrong** — Foundry's `Combat#nextCombatant` skips defeated combatants. If you want a different rule, raise an issue.
+**The lights don't respond when combat starts.**
+Check that the **WLED IP Address** setting is filled in, then try opening `http://<that address>/` in your browser — you should see WLED's own control page. If you can't reach it, fix the network connection first; if you can, double-check that **Transport mode** matches your setup (Auto is right for almost everyone). The module will also show the GM a notification when it can't reach the controller, with a hint about what to check.
+
+**A section of the strip stays dark during combat.**
+Those LEDs aren't assigned to any seat. Open **Configure seats** and extend a seat's range or add a new seat to cover them.
+
+**The "next turn" light points at the wrong person.**
+Defeated combatants are skipped when picking who's next, matching Foundry's own combat tracker. If your table uses a different rule, let us know in an [issue](https://github.com/b34rblack-glitch/GMhub-ActiveLED/issues).
+
+## Using Foundry over HTTPS
+
+If you access Foundry through a secure `https://` address, browsers won't let the page talk to a plain-HTTP device like WLED. The module handles this — you just need one extra piece of setup:
+
+1. Put a small **reverse proxy** (such as [Caddy](https://caddyserver.com/) or nginx) in front of your WLED controller so it's reachable over HTTPS at the root of its own hostname.
+2. Use a certificate your browser already trusts — for example from Let's Encrypt or your own internal CA. A self-signed certificate won't work; the browser silently refuses it.
+3. Enter the proxy's hostname (not WLED's raw IP) in the **WLED IP Address** setting and leave **Transport mode** on **Auto**.
+
+If you're hosting Foundry on your local network over plain HTTP, you can skip all of this — the default settings just work.
+
+## Upgrading from "DigiTable - Initiative LED"
+
+GMhub ActiveLED is the new name of this module (formerly *DigiTable - Initiative LED*). Because the module's internal ID changed with the rename, Foundry treats it as a new module: install it from the manifest URL above, enable it, and re-enter your settings (WLED address, seats, and actor assignments). You can then disable and remove the old module.
 
 ## Credits
 
-- **Original module and concept:** [McUles](https://github.com/mcules) — the original [mcules/FoundryVTT-digitable-initiative-led](https://github.com/mcules/FoundryVTT-digitable-initiative-led) lay dormant for ~3 years; this fork updates it for current Foundry and adds the configurable seat layout.
-- **WLED firmware:** [WLED](https://kno.wled.ge/).
+- **Original concept and module:** [McUles](https://github.com/mcules) created the original [DigiTable Initiative LED](https://github.com/mcules/FoundryVTT-digitable-initiative-led), including the hardware design and the first implementation. This project is a fork that brings it up to date with current Foundry versions and adds the flexible seat layout and next-turn highlight. If this module makes your table better, please star the original too. ❤️
+- **LED firmware:** [WLED](https://kno.wled.ge/) — the open-source firmware that makes the lights tick.
 
 ## License
 

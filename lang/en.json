@@ -1,5 +1,5 @@
 {
-  "FoundryVTT-digitable-initiative-led": {
+  "gmhub-activeled": {
     "settings": {
       "wled-ip": {
         "Name": "WLED IP Address",
@@ -22,7 +22,7 @@
         "Name": "Seat configuration",
         "Hint": "Assign each seat an explicit, inclusive range of LED indices on the strip (e.g. 0–15) and pick the colors used to highlight the current and on-deck combatants.",
         "Label": "Configure seats",
-        "Title": "DigiTable - Seat configuration",
+        "Title": "GMhub ActiveLED - Seat configuration",
         "SeatHeader": "Seat",
         "NameLabel": "Seat name",
         "NamePlaceholder": "Name (optional)",
@@ -44,11 +44,11 @@
     },
     "Button": {
       "Save": "Save",
-      "Chancel": "Cancel"
+      "Cancel": "Cancel"
     },
     "Notifications": {
-      "TransportFailed": "DigiTable: could not reach the WLED controller. Check the address, the transport mode, and (for HTTPS) the reverse proxy and its certificate.",
-      "ConfigureEndpoint": "DigiTable: no WLED address is configured. Set the WLED controller's host or IP in the module settings to drive the LED strip."
+      "TransportFailed": "GMhub ActiveLED: could not reach the WLED controller. Check the address, the transport mode, and (for HTTPS) the reverse proxy and its certificate.",
+      "ConfigureEndpoint": "GMhub ActiveLED: no WLED address is configured. Set the WLED controller's host or IP in the module settings to drive the LED strip."
     }
   }
 }

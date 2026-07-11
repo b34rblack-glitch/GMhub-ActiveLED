@@ -1,7 +1,7 @@
 # ============================================================================
 # File: .github/workflows/release-on-commit-module.yml
 # ----------------------------------------------------------------------------
-# Auto-release workflow for the FoundryVTT DigiTable Initiative LED module.
+# Auto-release workflow for the FoundryVTT GMhub ActiveLED module.
 #
 # When a push to `main` modifies `module.json` (i.e. the version was bumped),
 # this workflow:
@@ -10,7 +10,7 @@
 #   3. Creates a GitHub Release tagged `vX.Y.Z` whose body is the latest
 #      commit message.
 #   4. Attaches project.zip as a release asset named
-#      `digitable-initiative-led-vX.Y.Z.zip` so Foundry users can install
+#      `gmhub-activeled-vX.Y.Z.zip` so Foundry users can install
 #      from a stable URL.
 #
 # Triggered exclusively by module.json changes so test commits don't
@@ -116,6 +116,6 @@ jobs:
           # Local path of the artifact to upload.
           asset_path: ./project.zip
           # Final filename users will see on the GitHub Release page.
-          asset_name: digitable-initiative-led-${{ steps.get_release_name.outputs.release_name}}.zip
+          asset_name: gmhub-activeled-${{ steps.get_release_name.outputs.release_name}}.zip
           # MIME type so browsers download rather than try to render it.
           asset_content_type: application/zip

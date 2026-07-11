@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Minimal mock of the WLED JSON HTTP API for local development.
-// Implements only the surface scripts/digitable-initiative-led.js calls:
+// Implements only the surface scripts/gmhub-activeled.js calls:
 //   POST /json    { on, bri, seg: { i: [[r,g,b], ...] } }
 //   POST /json    { on: false }
 //   GET  /json/info  (returns a static minimal info object)

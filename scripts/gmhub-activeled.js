@@ -1,8 +1,8 @@
 /**
  * ===========================================================================
- * File: scripts/digitable-initiative-led.js
+ * File: scripts/gmhub-activeled.js
  * ---------------------------------------------------------------------------
- * Foundry VTT module entry point for the "DigiTable - Initiative LED" module.
+ * Foundry VTT module entry point for the "GMhub ActiveLED" module.
  *
  * Purpose:
  *   Translates Foundry combat-tracker events (combat start/turn change/end)
@@ -14,7 +14,7 @@
  *   combatant is illuminated in another. All other LEDs stay dark.
  *
  * Contents:
- *   - class DigiTableInitiativeLED — module state, settings, WLED I/O,
+ *   - class GMhubActiveLED — module state, settings, WLED I/O,
  *     seat math, rendering, actor-seat assignment dialog, sidebar UI hook.
  *   - class SeatConfigApp          — GM-facing configuration form that
  *     exposes seat ranges and the current/next colors. Uses ApplicationV2
@@ -28,14 +28,13 @@
 // methods for every behavior (settings registration, WLED I/O, rendering).
 // All members are static because a Foundry module has no useful instance
 // — there is exactly one module loaded per world.
-class DigiTableInitiativeLED {
+class GMhubActiveLED {
   // Module identifier as it appears in `game.settings` namespaces and the
   // Foundry module registry. Must match the `id` field in module.json.
-  static ID = 'foundryvtt-digitable-initiative-led';
-  // Top-level i18n namespace prefix for every translation key. Note the
-  // case differs from `ID` because the i18n keys were defined that way in
-  // the original module and we keep backwards compatibility.
-  static I18N = 'FoundryVTT-digitable-initiative-led';
+  static ID = 'gmhub-activeled';
+  // Top-level i18n namespace prefix for every translation key. Matches
+  // `ID` so the settings namespace and translation files stay in sync.
+  static I18N = 'gmhub-activeled';
 
   // Default seat layout used on fresh installs (and by "Reset to defaults"
   // in the SeatConfigApp). Six seats, one LED each, packed at indices 0–5.
@@ -615,9 +614,8 @@ class DigiTableInitiativeLED {
     const seatLabel = game.i18n.localize(`${this.I18N}.settings.Actor.Seat.Name`);
     // Localized text for the OK/Save button.
     const saveLabel = game.i18n.localize(`${this.I18N}.Button.Save`);
-    // Localized text for the Cancel button (key is intentionally "Chancel"
-    // for backwards compatibility with existing translations).
-    const cancelLabel = game.i18n.localize(`${this.I18N}.Button.Chancel`);
+    // Localized text for the Cancel button.
+    const cancelLabel = game.i18n.localize(`${this.I18N}.Button.Cancel`);
 
     // HTML body for both the V2 and legacy dialog paths. A simple form
     // with one numeric input.
@@ -732,7 +730,7 @@ class DigiTableInitiativeLED {
     // and the standard `title` attribute (browser fallback).
     const tooltip = game.i18n.localize(`${this.I18N}.settings.Actor.Title`);
     // Markup for a single button — a small `<i>` icon inside a button.
-    const iconHTML = `<button type="button" class="digitable-initiative-led-button flex0" data-tooltip="${tooltip}" title="${tooltip}"><i class="fa-solid fa-hand-fist"></i></button>`;
+    const iconHTML = `<button type="button" class="gmhub-activeled-button flex0" data-tooltip="${tooltip}" title="${tooltip}"><i class="fa-solid fa-hand-fist"></i></button>`;
 
     // Match actor entries across Foundry version differences:
     //   - v12+ uses .directory-item.actor or .directory-item[data-entry-id]
@@ -744,21 +742,21 @@ class DigiTableInitiativeLED {
     // Inject the button into each entry, but only once per entry.
     entries.forEach((entry) => {
       // Skip entries that already have our button (re-renders).
-      if (entry.querySelector(':scope > .digitable-initiative-led-button')) return;
+      if (entry.querySelector(':scope > .gmhub-activeled-button')) return;
       // Append at the end of the row so it sits to the right of the name.
       entry.insertAdjacentHTML('beforeend', iconHTML);
     });
 
     // Bind the click handler only once per directory render root.
-    if (root.dataset.digitableInitBound === '1') return;
+    if (root.dataset.gmhubActiveLedBound === '1') return;
     // Mark the root as bound so subsequent renderActorDirectory calls
     // don't stack additional click listeners.
-    root.dataset.digitableInitBound = '1';
+    root.dataset.gmhubActiveLedBound = '1';
 
     // Single delegated listener — handles every button via event bubbling.
     root.addEventListener('click', (event) => {
       // Walk up from the click target to find our specific button class.
-      const btn = event.target.closest('.digitable-initiative-led-button');
+      const btn = event.target.closest('.gmhub-activeled-button');
       // Clicks elsewhere are ignored.
       if (!btn) return;
       // Stop Foundry's directory-item click from also firing (which would
@@ -776,7 +774,7 @@ class DigiTableInitiativeLED {
       if (!actorId) return;
 
       // Open the seat-assignment dialog for this actor.
-      DigiTableInitiativeLED.openActorSeatDialog(actorId);
+      GMhubActiveLED.openActorSeatDialog(actorId);
     });
   }
 }
@@ -822,18 +820,18 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
   static get DEFAULT_OPTIONS() {
     return {
       // DOM id of the rendered window.
-      id: 'digitable-seat-config',
+      id: 'gmhub-activeled-seat-config',
       // Render the root as a <form> so submit handling works natively.
       tag: 'form',
       // Window chrome configuration.
       window: {
         // Localization key for the title bar.
-        title: 'FoundryVTT-digitable-initiative-led.settings.seat-config.Title',
+        title: 'gmhub-activeled.settings.seat-config.Title',
         // Font Awesome icon shown in the title bar.
         icon: 'fa-solid fa-sliders',
         // CSS classes applied to the content wrapper — `standard-form`
         // pulls in Foundry's default form styling.
-        contentClasses: ['standard-form', 'digitable-seat-config']
+        contentClasses: ['standard-form', 'gmhub-activeled-seat-config']
       },
       // Initial window dimensions; height auto-sizes to content.
       position: { width: 480, height: 'auto' },
@@ -862,7 +860,7 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
   // ApplicationV2 template part registry. We have a single body part
   // pointing at the Handlebars template under the templates/ directory.
   static PARTS = {
-    body: { template: 'modules/foundryvtt-digitable-initiative-led/templates/seat-config.hbs' }
+    body: { template: 'modules/gmhub-activeled/templates/seat-config.hbs' }
   };
 
   // ---- Legacy FormApplication surface (v11/early-v12 fallback) ---------
@@ -877,12 +875,12 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
     // Merge in our overrides. `mergeObject` is Foundry's deep-merge.
     return foundry.utils.mergeObject(base, {
       // DOM id for the rendered window.
-      id: 'digitable-seat-config',
+      id: 'gmhub-activeled-seat-config',
       // Localized title with a string fallback for very old cores where
       // game.i18n might not be ready yet.
-      title: game.i18n?.localize?.('FoundryVTT-digitable-initiative-led.settings.seat-config.Title') ?? 'Seat configuration',
+      title: game.i18n?.localize?.('gmhub-activeled.settings.seat-config.Title') ?? 'Seat configuration',
       // Path to the Handlebars template used to render the form.
-      template: 'modules/foundryvtt-digitable-initiative-led/templates/seat-config.hbs',
+      template: 'modules/gmhub-activeled/templates/seat-config.hbs',
       // Initial width in pixels.
       width: 480,
       // Auto-size height to fit content.
@@ -902,7 +900,7 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
   // never shows a broken view.
   _loadFromSettings() {
     // Pull the stored seat configuration (may be missing on first open).
-    const cfg = game.settings.get(DigiTableInitiativeLED.ID, 'seat-config') ?? {};
+    const cfg = game.settings.get(GMhubActiveLED.ID, 'seat-config') ?? {};
     // Defensive: only treat `seats` as a list when it actually is one.
     const rawSeats = Array.isArray(cfg.seats) ? cfg.seats : [];
     // Output array; populated by one of three branches below.
@@ -910,10 +908,10 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
     // No saved seats → show the default layout in the form.
     if (!rawSeats.length) {
       // Clone each default so edits don't mutate the static.
-      seats = DigiTableInitiativeLED.DEFAULT_SEATS.map((s) => ({ ...s }));
+      seats = GMhubActiveLED.DEFAULT_SEATS.map((s) => ({ ...s }));
     } else if (rawSeats[0]?.start !== undefined || rawSeats[0]?.end !== undefined) {
       // Stored shape is already current — just normalize each entry.
-      seats = rawSeats.map((s) => DigiTableInitiativeLED.normalizeSeat(s));
+      seats = rawSeats.map((s) => GMhubActiveLED.normalizeSeat(s));
     } else {
       // Legacy `ledCount` shape (migration hasn't run yet, e.g. when a
       // non-GM client opens the dialog before the GM has connected).
@@ -938,9 +936,9 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
     return {
       seats,
       // Fall back to the default red if the stored value is empty.
-      colorCurrent: game.settings.get(DigiTableInitiativeLED.ID, 'color-current') || DigiTableInitiativeLED.DEFAULT_COLOR_CURRENT,
+      colorCurrent: game.settings.get(GMhubActiveLED.ID, 'color-current') || GMhubActiveLED.DEFAULT_COLOR_CURRENT,
       // Fall back to the default yellow if the stored value is empty.
-      colorNext: game.settings.get(DigiTableInitiativeLED.ID, 'color-next') || DigiTableInitiativeLED.DEFAULT_COLOR_NEXT
+      colorNext: game.settings.get(GMhubActiveLED.ID, 'color-next') || GMhubActiveLED.DEFAULT_COLOR_NEXT
     };
   }
 
@@ -978,8 +976,8 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
     const cc = form.querySelector('input[name="colorCurrent"]');
     const cn = form.querySelector('input[name="colorNext"]');
     // Fall back to defaults when the input is empty (e.g. cleared text).
-    if (cc) this._working.colorCurrent = cc.value || DigiTableInitiativeLED.DEFAULT_COLOR_CURRENT;
-    if (cn) this._working.colorNext = cn.value || DigiTableInitiativeLED.DEFAULT_COLOR_NEXT;
+    if (cc) this._working.colorCurrent = cc.value || GMhubActiveLED.DEFAULT_COLOR_CURRENT;
+    if (cn) this._working.colorNext = cn.value || GMhubActiveLED.DEFAULT_COLOR_NEXT;
   }
 
   // ApplicationV2 hook: builds the template context for rendering.
@@ -1025,20 +1023,20 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
       total,
       // Localization keys exposed to the template via `{{localize i18n.X}}`.
       i18n: {
-        title: `${DigiTableInitiativeLED.I18N}.settings.seat-config.Title`,
-        seatHeader: `${DigiTableInitiativeLED.I18N}.settings.seat-config.SeatHeader`,
-        nameLabel: `${DigiTableInitiativeLED.I18N}.settings.seat-config.NameLabel`,
-        namePlaceholder: `${DigiTableInitiativeLED.I18N}.settings.seat-config.NamePlaceholder`,
-        startLabel: `${DigiTableInitiativeLED.I18N}.settings.seat-config.StartLabel`,
-        endLabel: `${DigiTableInitiativeLED.I18N}.settings.seat-config.EndLabel`,
-        colorCurrent: `${DigiTableInitiativeLED.I18N}.settings.seat-config.ColorCurrent`,
-        colorNext: `${DigiTableInitiativeLED.I18N}.settings.seat-config.ColorNext`,
-        addSeat: `${DigiTableInitiativeLED.I18N}.settings.seat-config.AddSeat`,
-        removeSeat: `${DigiTableInitiativeLED.I18N}.settings.seat-config.RemoveSeat`,
-        total: `${DigiTableInitiativeLED.I18N}.settings.seat-config.StripLength`,
-        save: `${DigiTableInitiativeLED.I18N}.Button.Save`,
-        cancel: `${DigiTableInitiativeLED.I18N}.Button.Chancel`,
-        reset: `${DigiTableInitiativeLED.I18N}.settings.seat-config.Reset`
+        title: `${GMhubActiveLED.I18N}.settings.seat-config.Title`,
+        seatHeader: `${GMhubActiveLED.I18N}.settings.seat-config.SeatHeader`,
+        nameLabel: `${GMhubActiveLED.I18N}.settings.seat-config.NameLabel`,
+        namePlaceholder: `${GMhubActiveLED.I18N}.settings.seat-config.NamePlaceholder`,
+        startLabel: `${GMhubActiveLED.I18N}.settings.seat-config.StartLabel`,
+        endLabel: `${GMhubActiveLED.I18N}.settings.seat-config.EndLabel`,
+        colorCurrent: `${GMhubActiveLED.I18N}.settings.seat-config.ColorCurrent`,
+        colorNext: `${GMhubActiveLED.I18N}.settings.seat-config.ColorNext`,
+        addSeat: `${GMhubActiveLED.I18N}.settings.seat-config.AddSeat`,
+        removeSeat: `${GMhubActiveLED.I18N}.settings.seat-config.RemoveSeat`,
+        total: `${GMhubActiveLED.I18N}.settings.seat-config.StripLength`,
+        save: `${GMhubActiveLED.I18N}.Button.Save`,
+        cancel: `${GMhubActiveLED.I18N}.Button.Cancel`,
+        reset: `${GMhubActiveLED.I18N}.settings.seat-config.Reset`
       }
     };
   }
@@ -1094,9 +1092,9 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
     // Replace the working snapshot wholesale.
     this._working = {
       // Clone defaults so later edits don't mutate the static array.
-      seats: DigiTableInitiativeLED.DEFAULT_SEATS.map((s) => ({ ...s })),
-      colorCurrent: DigiTableInitiativeLED.DEFAULT_COLOR_CURRENT,
-      colorNext: DigiTableInitiativeLED.DEFAULT_COLOR_NEXT
+      seats: GMhubActiveLED.DEFAULT_SEATS.map((s) => ({ ...s })),
+      colorCurrent: GMhubActiveLED.DEFAULT_COLOR_CURRENT,
+      colorNext: GMhubActiveLED.DEFAULT_COLOR_NEXT
     };
     // Re-render to show the reset state.
     this.render();
@@ -1148,20 +1146,20 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
     await Promise.all([
       // Persist the seat list. If the user removed every row, fall back
       // to defaults so the next combat still has something to light.
-      game.settings.set(DigiTableInitiativeLED.ID, 'seat-config', {
-        seats: cleaned.length ? cleaned : DigiTableInitiativeLED.DEFAULT_SEATS.map((s) => ({ ...s }))
+      game.settings.set(GMhubActiveLED.ID, 'seat-config', {
+        seats: cleaned.length ? cleaned : GMhubActiveLED.DEFAULT_SEATS.map((s) => ({ ...s }))
       }),
       // Persist the "current" color (with default fallback).
       game.settings.set(
-        DigiTableInitiativeLED.ID,
+        GMhubActiveLED.ID,
         'color-current',
-        formData?.colorCurrent || DigiTableInitiativeLED.DEFAULT_COLOR_CURRENT
+        formData?.colorCurrent || GMhubActiveLED.DEFAULT_COLOR_CURRENT
       ),
       // Persist the "next" color (with default fallback).
       game.settings.set(
-        DigiTableInitiativeLED.ID,
+        GMhubActiveLED.ID,
         'color-next',
-        formData?.colorNext || DigiTableInitiativeLED.DEFAULT_COLOR_NEXT
+        formData?.colorNext || GMhubActiveLED.DEFAULT_COLOR_NEXT
       )
     ]);
   }
@@ -1243,7 +1241,7 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
 // settings — we can't read settings until after this point.
 Hooks.once('init', () => {
   // Single canonical entry point on the module class.
-  DigiTableInitiativeLED.initialize();
+  GMhubActiveLED.initialize();
 });
 
 // `ready` fires once when the world has finished loading. Settings are
@@ -1253,8 +1251,8 @@ Hooks.once('ready', async () => {
   // so multiple connected clients don't race to write the same setting.
   if (game.user === game.users?.activeGM) {
     // Wrap in try/catch — a failed migration shouldn't break login.
-    try { await DigiTableInitiativeLED.migrateSeatConfig(); }
-    catch (err) { console.error(`${DigiTableInitiativeLED.ID} | migration failed`, err); }
+    try { await GMhubActiveLED.migrateSeatConfig(); }
+    catch (err) { console.error(`${GMhubActiveLED.ID} | migration failed`, err); }
   }
 });
 
@@ -1262,19 +1260,19 @@ Hooks.once('ready', async () => {
 // package id so a GM can toggle debug logging for us. No-op if Dev Mode
 // isn't installed (the hook just never fires).
 Hooks.once('devModeReady', ({ registerPackageDebugFlag }) => {
-  registerPackageDebugFlag(DigiTableInitiativeLED.ID);
+  registerPackageDebugFlag(GMhubActiveLED.ID);
 });
 
 // Inject the per-actor seat-assignment button whenever the Actor
 // Directory sidebar re-renders. Filtered to GMs inside the handler.
 Hooks.on('renderActorDirectory', (app, html) => {
-  DigiTableInitiativeLED.onRenderActorDirectory(app, html);
+  GMhubActiveLED.onRenderActorDirectory(app, html);
 });
 
 // New combat encounter — clear and power on the strip so it's visibly
 // "armed" before the first turn.
 Hooks.on('createCombat', () => {
-  DigiTableInitiativeLED.startCombat();
+  GMhubActiveLED.startCombat();
 });
 
 // Combat updated. We only care when the active turn or round changes —
@@ -1283,10 +1281,10 @@ Hooks.on('updateCombat', (combat, change) => {
   // Bail unless this update flipped the turn or round.
   if (!('turn' in change) && !('round' in change)) return;
   // Recompute and push the LED frame for the new state.
-  DigiTableInitiativeLED.refresh(combat);
+  GMhubActiveLED.refresh(combat);
 });
 
 // Combat ended — kill the strip output.
 Hooks.on('deleteCombat', () => {
-  DigiTableInitiativeLED.stopCombat();
+  GMhubActiveLED.stopCombat();
 });

@@ -8,7 +8,7 @@ description: Check that lang/en.json and lang/de.json have identical key structu
 Foundry loads whichever language file matches the user's locale at runtime
 and silently falls back to the raw key when a translation is missing. That
 means a missing entry in `lang/de.json` shows up to a German GM as
-`FoundryVTT-digitable-initiative-led.settings.seat-config.SomeLabel` instead
+`gmhub-activeled.settings.seat-config.SomeLabel` instead
 of a real label. This skill catches that before it ships.
 
 ## What to run

@@ -3,7 +3,7 @@
   File: templates/seat-config.hbs
   ---------------------------------------------------------------------------
   Handlebars template rendered by the SeatConfigApp class
-  (scripts/digitable-initiative-led.js).
+  (scripts/gmhub-activeled.js).
 
   Purpose:
     GM-facing form that lets the dungeon master configure how each
@@ -24,19 +24,19 @@
   ===========================================================================
 --}}
 {{!-- Outer wrapper used as the layout root for ApplicationV2. --}}
-<div class="digitable-seat-config-root">
+<div class="gmhub-activeled-seat-config-root">
   {{!-- Main body of the form: seat list, add/total row, and color pickers. --}}
-  <section class="digitable-seat-config-body">
+  <section class="gmhub-activeled-seat-config-body">
     {{!-- Container for the vertical stack of per-seat editor rows. --}}
-    <div class="digitable-seat-list">
+    <div class="gmhub-activeled-seat-list">
       {{!-- Iterate every seat in the working snapshot. `this` inside the
             block refers to one seat record. --}}
       {{#each seats}}
         {{!-- Single editor row. `data-seat-index` lets the JS handler
               (`_onRemoveSeat`) identify which row's button was clicked. --}}
-        <div class="digitable-seat-row" data-seat-index="{{this.index}}">
+        <div class="gmhub-activeled-seat-row" data-seat-index="{{this.index}}">
           {{!-- Bold "Seat N" label that opens the row. --}}
-          <label class="digitable-seat-label">{{localize ../i18n.seatHeader}} {{this.index}}</label>
+          <label class="gmhub-activeled-seat-label">{{localize ../i18n.seatHeader}} {{this.index}}</label>
           {{!-- Free-form, optional seat name (e.g. "GM", "Alice"). The
                 dotted `name` attribute is parsed back into seats[N].name
                 during submit. `aria-label` is used since the visible
@@ -45,7 +45,7 @@
                  name="seats.{{this.index}}.name"
                  value="{{this.name}}"
                  placeholder="{{localize ../i18n.namePlaceholder}}"
-                 class="digitable-seat-name"
+                 class="gmhub-activeled-seat-name"
                  aria-label="{{localize ../i18n.nameLabel}}" />
           {{!-- First LED index owned by this seat (0-based, inclusive). --}}
           <input type="number"
@@ -53,11 +53,11 @@
                  value="{{this.start}}"
                  min="0"
                  step="1"
-                 class="digitable-seat-num"
+                 class="gmhub-activeled-seat-num"
                  aria-label="{{localize ../i18n.startLabel}}" />
           {{!-- Visual en-dash separator between start and end. Pure
                 presentation — has no associated input. --}}
-          <span class="digitable-seat-dash">&ndash;</span>
+          <span class="gmhub-activeled-seat-dash">&ndash;</span>
           {{!-- Last LED index owned by this seat (inclusive). When
                 end < start the range is considered empty. --}}
           <input type="number"
@@ -65,12 +65,12 @@
                  value="{{this.end}}"
                  min="0"
                  step="1"
-                 class="digitable-seat-num"
+                 class="gmhub-activeled-seat-num"
                  aria-label="{{localize ../i18n.endLabel}}" />
           {{!-- Trash button that removes this row. `data-action` dispatches
                 to SeatConfigApp._onRemoveSeat via the V2 action map. --}}
           <button type="button"
-                  class="digitable-seat-remove"
+                  class="gmhub-activeled-seat-remove"
                   data-action="removeSeat"
                   data-seat-index="{{this.index}}"
                   data-tooltip="{{localize ../i18n.removeSeat}}">
@@ -83,7 +83,7 @@
 
     {{!-- Footer of the seat list: "Add seat" button on the left, live
           strip-length total on the right. --}}
-    <div class="digitable-seat-actions">
+    <div class="gmhub-activeled-seat-actions">
       {{!-- "Add seat" button. Routes to SeatConfigApp._onAddSeat via the
             V2 action map. --}}
       <button type="button" data-action="addSeat">
@@ -91,7 +91,7 @@
       </button>
       {{!-- Live "Strip length" indicator. The `data-total-leds` element
             is the one the JS `_bindLiveTotal` updates on every input. --}}
-      <span class="digitable-seat-total">
+      <span class="gmhub-activeled-seat-total">
         {{localize i18n.total}}: <strong data-total-leds>{{total}}</strong>
       </span>
     </div>
@@ -116,7 +116,7 @@
   {{!-- Footer with the Reset and Save buttons. `form-footer` is a
         Foundry-supplied class that gives standard button alignment;
         we layer our own class for extra spacing. --}}
-  <footer class="form-footer digitable-seat-footer">
+  <footer class="form-footer gmhub-activeled-seat-footer">
     {{!-- "Reset to defaults" — non-submit button; routes to
           SeatConfigApp._onReset via the action map. --}}
     <button type="button" data-action="reset">

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Walks scripts/ and templates/ for any reference to an i18n key under the
-// FoundryVTT-digitable-initiative-led.* namespace and reports keys that are
+// gmhub-activeled.* namespace and reports keys that are
 // referenced from source but don't exist in lang/en.json.
 //
 // Reference forms we recognize:
-//   "FoundryVTT-digitable-initiative-led.settings.foo.Bar"   (literal string)
+//   "gmhub-activeled.settings.foo.Bar"   (literal string)
 //   `${this.I18N}.settings.foo.Bar`                          (template literal)
-//   {{localize "FoundryVTT-digitable-initiative-led.x.y"}}   (handlebars)
+//   {{localize "gmhub-activeled.x.y"}}   (handlebars)
 //   {{localize ../i18n.foo}}                                 (indirect — skipped)
 //
 // Exit 1 on any missing key so this can gate commits.
@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
-const NS = "FoundryVTT-digitable-initiative-led";
+const NS = "gmhub-activeled";
 
 function loadJson(p) {
   return JSON.parse(fs.readFileSync(p, "utf8"));
@@ -56,9 +56,11 @@ const files = [
 ];
 
 // Match either a literal namespaced key, or a `${this.I18N}.suffix` form,
-// or a Handlebars literal-string localize call.
-const reLiteral = new RegExp(`${NS}\\.([A-Za-z0-9_.-]+)`, "g");
-const reTplLit = /\$\{this\.I18N\}\.([A-Za-z0-9_.\-]+)/g;
+// or a Handlebars literal-string localize call. Keys must have at least two
+// segments after the namespace — filename mentions like `gmhub-activeled.js`
+// in comments would otherwise register as (missing) single-segment keys.
+const reLiteral = new RegExp(`${NS}\\.([A-Za-z0-9_-]+\\.[A-Za-z0-9_.-]+)`, "g");
+const reTplLit = /\$\{this\.I18N\}\.([A-Za-z0-9_\-]+\.[A-Za-z0-9_.\-]+)/g;
 
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8");
