@@ -3,7 +3,16 @@
     "settings": {
       "wled-ip": {
         "Name": "WLED IP Adresse",
-        "Hint": ""
+        "Hint": "Nur Host oder IP-Adresse des WLED-Controllers — ohne Schema (http://) und ohne Pfad (/json). Ein Port kann optional angegeben werden (z. B. 192.168.1.50:8080). Der Transportmodus unten wählt http oder https."
+      },
+      "transport-mode": {
+        "Name": "Transportmodus",
+        "Hint": "Wie die LED-Frames WLED erreichen. Auto richtet sich nach der Foundry-Seite (https, wenn Foundry über TLS ausgeliefert wird, sonst http) — belasse dies auf Auto, sofern du keinen bewussten Grund für eine Änderung hast. HTTPS erfordert einen TLS-terminierenden Reverse-Proxy vor WLED; ein reiner WLED-Controller kann kein https.",
+        "Choices": {
+          "auto": "Auto (Foundry-Schema übernehmen)",
+          "http": "HTTP erzwingen",
+          "https": "HTTPS erzwingen"
+        }
       },
       "dm-seat": {
         "Name": "DM Platz Nummer",
@@ -36,6 +45,10 @@
     "Button": {
       "Save": "Speichern",
       "Chancel": "Abbrechen"
+    },
+    "Notifications": {
+      "TransportFailed": "DigiTable: WLED-Controller nicht erreichbar. Prüfe die Adresse, den Transportmodus und (bei HTTPS) den Reverse-Proxy sowie dessen Zertifikat.",
+      "ConfigureEndpoint": "DigiTable: Es ist keine WLED-Adresse konfiguriert. Trage Host oder IP des WLED-Controllers in den Moduleinstellungen ein, um den LED-Streifen anzusteuern."
     }
   }
 }

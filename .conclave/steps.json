@@ -1,0 +1,7 @@
+[
+  { "ordinal": 1, "name": "Register the transport-mode choices setting", "status": "passed", "commitSha": "29c4188", "verifySummary": "transport-mode registered (String choices auto/http/https, default auto, config:true, I18N root)" },
+  { "ordinal": 2, "name": "Scheme-aware URL resolution in getWledUri()", "status": "passed", "commitSha": "d830550", "verifySummary": "bare-host http byte-identical; https branch flips scheme; settings read fresh (no caching)" },
+  { "ordinal": 3, "name": "Empty-field handling + debounced, GM-only error surfacing in httpPost", "status": "passed", "commitSha": "09a9dbb", "verifySummary": "throttled GM-only notify; empty https warns, empty http silent; catch logs+notifies; non-throwing" },
+  { "ordinal": 4, "name": "Add i18n keys in en + de (parity)", "status": "passed", "commitSha": "ef0d395", "verifySummary": "5 transport-mode + 2 Notifications keys in both langs; wled-ip.Hint filled; parity 30/30; real German; Chancel intact" },
+  { "ordinal": 5, "name": "Update README transport documentation", "status": "passed", "commitSha": "61db94a", "verifySummary": "three modes + host/IP-only field + reverse-proxy/host-root/cert caveats documented; HTTPS users no longer told to downgrade" }
+]
