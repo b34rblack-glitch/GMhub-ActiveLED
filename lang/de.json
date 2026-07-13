@@ -35,6 +35,32 @@
         "StripLength": "Streifenlänge",
         "Reset": "Zurücksetzen"
       },
+      "seat-wizard": {
+        "Name": "Geführte Platz-Einrichtung",
+        "Label": "Einrichtungsassistent starten",
+        "Hint": "Schritt-für-Schritt-Einrichtung: WLED-Controller prüfen, LEDs benannten Plätzen zuordnen (mit Live-Identifikationslicht) und Spielercharaktere zuweisen.",
+        "Title": "GMhub ActiveLED - Geführte Platz-Einrichtung",
+        "StepController": "Controller",
+        "StepSeats": "Plätze",
+        "StepPlayers": "Spieler",
+        "StepConfirm": "Bestätigen",
+        "ControllerTitle": "WLED-Controller verbinden",
+        "ControllerIntro": "Gib Host oder IP des Controllers ein und wähle, wie das Modul ihn erreicht, und teste dann die Verbindung. Ein erfolgreicher Test lässt den gesamten Streifen einige Sekunden weiß aufleuchten, damit du siehst, dass die Anlage reagiert.",
+        "TestConnection": "Verbindung testen",
+        "NotActiveGm": "Ein anderer GM ist der aktive LED-Treiber, daher sind die Streifen-Steuerungen auf diesem Client deaktiviert.",
+        "Back": "Zurück",
+        "Next": "Weiter",
+        "Finish": "Fertigstellen",
+        "CombatWarnTitle": "Kampf läuft",
+        "CombatWarnBody": "Derzeit ist ein Kampf aktiv. Der Einrichtungsassistent übernimmt für Verbindungstests und Platz-Identifikation kurzzeitig den LED-Streifen; der Kampf färbt den Streifen beim nächsten Zug neu. Fortfahren?",
+        "VerifyOk": "Controller erreicht — {count} LEDs gemeldet. Achte auf das weiße Aufblinken des Streifens.",
+        "VerifyMixedContent": "Diese Seite wird über HTTPS ausgeliefert, der Controller ist aber auf HTTP eingestellt, daher blockiert der Browser die Anfrage. Wähle HTTPS-Transport (über einen vertrauenswürdigen Reverse-Proxy) und versuche es erneut.",
+        "VerifyTimeout": "Der Controller hat nicht rechtzeitig geantwortet. Prüfe die Adresse und ob der Controller eingeschaltet und im Netzwerk ist.",
+        "VerifyOffline": "Controller nicht erreichbar. Prüfe die Adresse, den Transportmodus und (bei HTTPS) den Reverse-Proxy sowie dessen Zertifikat.",
+        "VerifyHttpStatus": "Der Controller hat mit einem Fehlerstatus geantwortet. Prüfe, ob die Adresse auf WLED zeigt (oder auf einen Proxy, der /json weiterleitet).",
+        "VerifyBadInfo": "Die Adresse hat geantwortet, sah aber nicht wie ein WLED-Controller aus. Prüfe die Adresse und einen etwaigen Reverse-Proxy.",
+        "VerifyNoEndpoint": "Gib zuerst Host oder IP-Adresse des Controllers ein."
+      },
       "Actor": {
         "Title": "Charakter Einstellungen",
         "Seat": {

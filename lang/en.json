@@ -35,6 +35,32 @@
         "StripLength": "Strip length",
         "Reset": "Reset to defaults"
       },
+      "seat-wizard": {
+        "Name": "Guided seat setup",
+        "Label": "Run setup wizard",
+        "Hint": "Step-by-step onboarding: verify the WLED controller, map LEDs to named seats with a live identify light, and assign player characters.",
+        "Title": "GMhub ActiveLED - Guided seat setup",
+        "StepController": "Controller",
+        "StepSeats": "Seats",
+        "StepPlayers": "Players",
+        "StepConfirm": "Confirm",
+        "ControllerTitle": "Connect your WLED controller",
+        "ControllerIntro": "Enter the controller's host or IP and pick how the module reaches it, then test the connection. A successful test flashes the whole strip white for a few seconds so you can confirm the rig responds.",
+        "TestConnection": "Test connection",
+        "NotActiveGm": "Another GM is the active LED driver, so the strip controls are disabled on this client.",
+        "Back": "Back",
+        "Next": "Next",
+        "Finish": "Finish",
+        "CombatWarnTitle": "Combat is running",
+        "CombatWarnBody": "A combat encounter is currently active. Running the setup wizard will briefly take over the LED strip for connection tests and seat identification; combat will repaint the strip on its next turn. Continue?",
+        "VerifyOk": "Controller reached — {count} LEDs reported. Watch the strip flash white.",
+        "VerifyMixedContent": "This page is served over HTTPS but the controller is set to HTTP, so the browser blocks the request. Choose HTTPS transport (via a trusted reverse proxy) and try again.",
+        "VerifyTimeout": "The controller did not respond in time. Check the address and that the controller is powered on and on the network.",
+        "VerifyOffline": "Could not reach the controller. Check the address, the transport mode, and (for HTTPS) the reverse proxy and its certificate.",
+        "VerifyHttpStatus": "The controller answered with an error status. Check that the address points at WLED (or a proxy that forwards /json to it).",
+        "VerifyBadInfo": "The address answered but did not look like a WLED controller. Check the address and any reverse proxy.",
+        "VerifyNoEndpoint": "Enter the controller's host or IP address first."
+      },
       "Actor": {
         "Title": "Character settings",
         "Seat": {

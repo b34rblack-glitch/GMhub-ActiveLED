@@ -19,6 +19,10 @@
  *   - class SeatConfigApp          — GM-facing configuration form that
  *     exposes seat ranges and the current/next colors. Uses ApplicationV2
  *     on Foundry v12+ and falls back to FormApplication on v11.
+ *   - class SeatSetupWizard        — first-run guided onboarding (verify the
+ *     WLED controller, map LEDs to named seats with a live identify light,
+ *     assign player characters). ApplicationV2-only; writes the same
+ *     seat-config the SeatConfigApp does.
  *   - Bottom-of-file `Hooks` block — wires class methods to Foundry's
  *     init/ready/render/combat lifecycle events.
  * ===========================================================================
@@ -206,6 +210,39 @@ class GMhubActiveLED {
       icon: 'fa-solid fa-sliders',
       // The Application class to instantiate when the button is clicked.
       type: SeatConfigApp,
+      // `true` hides the menu from non-GM users.
+      restricted: true
+    });
+
+    // First-run bookkeeping flag for the guided setup wizard. Once the wizard
+    // is finished OR simply dismissed, this flips to `true` so it never
+    // auto-opens again on `ready` (the wizard stays re-openable via the menu
+    // below). Not a user-facing knob — hidden from the settings UI.
+    game.settings.register(this.ID, 'setup-complete', {
+      // World-scoped: "first run is done" is a shared fact, not per-client.
+      scope: 'world',
+      // Hidden from the standard settings dialog.
+      config: false,
+      // Simple boolean flag.
+      type: Boolean,
+      // Fresh installs start incomplete so the wizard auto-opens once.
+      default: false
+    });
+
+    // Menu entry that (re)opens the guided seat-setup wizard at any time — the
+    // counterpart to the first-run auto-open. Restricted to GMs, like the
+    // seat-config menu above.
+    game.settings.registerMenu(this.ID, 'seat-wizard-menu', {
+      // Localized name shown on the menu entry.
+      name: `${this.I18N}.settings.seat-wizard.Name`,
+      // Localized label on the button itself.
+      label: `${this.I18N}.settings.seat-wizard.Label`,
+      // Localized hint shown next to the menu entry.
+      hint: `${this.I18N}.settings.seat-wizard.Hint`,
+      // Wand icon — visually distinct from the sliders "Configure seats" entry.
+      icon: 'fa-solid fa-wand-magic-sparkles',
+      // The wizard Application class to instantiate when the button is clicked.
+      type: SeatSetupWizard,
       // `true` hides the menu from non-GM users.
       restricted: true
     });
@@ -1419,6 +1456,349 @@ class SeatConfigApp extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormAppli
     root.querySelectorAll('input[name^="seats."]').forEach((i) => {
       i.addEventListener('input', recompute);
     });
+  }
+}
+
+/**
+ * SeatSetupWizard — first-run guided onboarding that walks a GM from a fresh
+ * install to a working layout: verify the WLED controller, map physical LEDs
+ * to named seats (with a live per-seat "identify" flash on the real strip),
+ * and drag player characters onto those seats. It COMPLEMENTS SeatConfigApp
+ * (kept as the quick editor) and writes the identical `seat-config` shape.
+ *
+ * ApplicationV2-only: the module's `minimum` is v12, so the V2 surface is
+ * always present. We keep the same runtime base-pick guard SeatConfigApp uses
+ * purely so an unexpected pre-v12 core can't throw at class-eval time — but
+ * only the V2 surface is implemented.
+ *
+ * The flow is a single Handlebars template gated by an internal `_step`
+ * counter (1 Controller · 2 Seats · 3 Players · 4 Confirm) with a shared
+ * Back / Next / Finish footer. The root is a <div> (NOT a <form>) so Back/Next
+ * never trigger a native submit and Enter-in-a-field can't jump steps. The
+ * consequence is that ApplicationV2's `form` auto-serialization would be inert,
+ * so the wizard persists MANUALLY in the Finish action (scrape → settings.set →
+ * close). `_captureStep` scrapes the current step's inputs into the working
+ * copy before every re-render so in-flight edits survive Back/Next/Finish.
+ */
+class SeatSetupWizard extends (_AppV2 && _HbsMixin ? _HbsMixin(_AppV2) : FormApplication) {
+  // Total number of wizard steps. Later commits add each step's template
+  // block; the footer shows Next below this count and Finish at it.
+  static TOTAL_STEPS = 4;
+
+  constructor(options = {}) {
+    // Forward construction options to the chosen base class.
+    super(options);
+    // Whether this instance was auto-opened on first run (vs. via the menu).
+    // The auto-opened instance marks setup complete on close (Step 5) so it
+    // never re-nags; the menu-opened one does not.
+    this._autoOpened = options.autoOpened === true;
+    // Current step (1-based). Starts at the controller step.
+    this._step = 1;
+    // Working copy of everything the wizard edits; persisted only on Finish.
+    this._working = this._loadFromSettings();
+    // Strip WRITES (test-blink, per-seat identify) are permitted immediately
+    // UNLESS a combat is already running — then the on-open warning must be
+    // accepted first (see _maybeWarnActiveCombat).
+    this._combatConfirmed = !game?.combat?.started;
+    // Whether _onClose repaints the module's canonical frame. Normally yes;
+    // the combat-warning "cancel" path clears it so declining to touch the
+    // strip really does mean zero writes (there is nothing to restore).
+    this._restoreOnClose = true;
+    // Result of the last verifyController() call, surfaced inline in the UI.
+    this._verify = null;
+  }
+
+  // DEFAULT_OPTIONS MUST be a static *getter*, not a static field — see the
+  // long note on SeatConfigApp.DEFAULT_OPTIONS. V2 validates `actions.*` as
+  // functions at construction; a static field would resolve the later-declared
+  // static handlers to `undefined`.
+  static get DEFAULT_OPTIONS() {
+    return {
+      // Fixed DOM id — doubles as the singleton key in
+      // foundry.applications.instances (used by the auto-open path in Step 5).
+      id: 'gmhub-activeled-seat-wizard',
+      // Root is a <div>, NOT a <form>: Back/Next must never native-submit and
+      // Enter in an input must not jump steps.
+      tag: 'div',
+      // Window chrome.
+      window: {
+        // Localization key for the title bar.
+        title: 'gmhub-activeled.settings.seat-wizard.Title',
+        // Wand icon — matches the settings-menu entry.
+        icon: 'fa-solid fa-wand-magic-sparkles',
+        // Content-wrapper classes; `standard-form` pulls in Foundry form styling.
+        contentClasses: ['standard-form', 'gmhub-activeled-seat-wizard']
+      },
+      // Roomy enough for the seat/assignment lists; height auto-sizes.
+      position: { width: 560, height: 'auto' },
+      // data-action → handler map. Handlers are static methods invoked by V2
+      // with `this` bound to the instance (via .call), exactly like SeatConfigApp.
+      actions: {
+        // Footer navigation.
+        wizardBack: this._onBack,
+        wizardNext: this._onNext,
+        wizardFinish: this._onFinish,
+        // Controller step: active reachability probe + visible test-blink.
+        testConnection: this._onTestConnection
+      }
+    };
+  }
+
+  // Single Handlebars part; the `_step` counter selects which block renders.
+  static PARTS = {
+    body: { template: 'modules/gmhub-activeled/templates/seat-wizard.hbs' }
+  };
+
+  // ---- Data plumbing ---------------------------------------------------
+
+  // Seed the working copy from persisted settings. Only the fields the
+  // implemented steps edit are loaded here; later steps extend this.
+  _loadFromSettings() {
+    // Shorthand for the module class (settings namespace lives there).
+    const S = GMhubActiveLED;
+    return {
+      // Controller address + transport mode (controller step).
+      wledIp: game.settings.get(S.ID, 'wled-ip') ?? '',
+      transportMode: game.settings.get(S.ID, 'transport-mode') ?? 'auto'
+    };
+  }
+
+  // Scrape the CURRENTLY-rendered step's inputs into the working copy so a
+  // Back/Next/Finish never loses in-flight typing. Extended per step; the
+  // controller step contributes the address input + transport <select>.
+  _captureStep(root) {
+    // Use the passed container, falling back to the live root. Duck-typed on
+    // `querySelector` rather than `instanceof HTMLElement` — the wizard is
+    // V2-only (the root is always an HTMLElement in the browser) and this keeps
+    // the check robust in any non-DOM context.
+    const el = root ?? this.element;
+    // Nothing to read if we didn't get a real container.
+    if (!el || typeof el.querySelector !== 'function') return;
+    // Controller address input.
+    const ip = el.querySelector('input[name="wled-ip"]');
+    if (ip) this._working.wledIp = ip.value;
+    // Transport-mode <select>.
+    const mode = el.querySelector('select[name="transport-mode"]');
+    if (mode) this._working.transportMode = mode.value;
+  }
+
+  // Whether this client is the active LED driver. All wizard strip I/O is
+  // gated on this (the Step-1 primitives enforce it internally too); a
+  // non-active GM sees the strip controls disabled with a one-line notice.
+  get _isActiveGM() {
+    return game.user === game.users?.activeGM;
+  }
+
+  // ApplicationV2 render-context builder.
+  async _prepareContext(_options) {
+    // i18n namespace prefix.
+    const I18N = GMhubActiveLED.I18N;
+    // Current step; per-step booleans keep the template free of any dependency
+    // on an `eq` Handlebars helper (portability across v12–v14).
+    const step = this._step;
+    // Current transport mode, defaulted, for the <select>'s `selected` markers.
+    const mode = this._working.transportMode ?? 'auto';
+    return {
+      // Which step is active — the template switches on these.
+      step,
+      isController: step === 1,
+      isSeats: step === 2,
+      isPlayers: step === 3,
+      isConfirm: step === 4,
+      // Footer button visibility.
+      canBack: step > 1,
+      canNext: step < SeatSetupWizard.TOTAL_STEPS,
+      canFinish: step === SeatSetupWizard.TOTAL_STEPS,
+      // Controller step values.
+      wledIp: this._working.wledIp ?? '',
+      transportIsAuto: mode === 'auto',
+      transportIsHttp: mode === 'http',
+      transportIsHttps: mode === 'https',
+      // Whether this client may drive the strip (enables the Test button).
+      isActiveGM: this._isActiveGM,
+      // Inline verify feedback (a localized message + status flags), if any.
+      verifyMessage: this._verify?.message ?? '',
+      verifyOk: this._verify?.ok === true,
+      verifyBad: this._verify?.ok === false,
+      // Localization keys consumed by the template.
+      i18n: {
+        // Step-indicator labels.
+        stepController: `${I18N}.settings.seat-wizard.StepController`,
+        stepSeats: `${I18N}.settings.seat-wizard.StepSeats`,
+        stepPlayers: `${I18N}.settings.seat-wizard.StepPlayers`,
+        stepConfirm: `${I18N}.settings.seat-wizard.StepConfirm`,
+        // Controller step.
+        controllerTitle: `${I18N}.settings.seat-wizard.ControllerTitle`,
+        controllerIntro: `${I18N}.settings.seat-wizard.ControllerIntro`,
+        // Reuse the existing address + transport strings (no duplication).
+        addressLabel: `${I18N}.settings.wled-ip.Name`,
+        addressHint: `${I18N}.settings.wled-ip.Hint`,
+        transportLabel: `${I18N}.settings.transport-mode.Name`,
+        transportAuto: `${I18N}.settings.transport-mode.Choices.auto`,
+        transportHttp: `${I18N}.settings.transport-mode.Choices.http`,
+        transportHttps: `${I18N}.settings.transport-mode.Choices.https`,
+        testConnection: `${I18N}.settings.seat-wizard.TestConnection`,
+        notActiveGm: `${I18N}.settings.seat-wizard.NotActiveGm`,
+        // Footer.
+        back: `${I18N}.settings.seat-wizard.Back`,
+        next: `${I18N}.settings.seat-wizard.Next`,
+        finish: `${I18N}.settings.seat-wizard.Finish`
+      }
+    };
+  }
+
+  // ---- Lifecycle -------------------------------------------------------
+
+  // Runs once after the first render. If a combat is already running, warn the
+  // GM before enabling strip writes (identify/blink would interrupt the live
+  // combat frame). Continue → enable writes; cancel → close without touching
+  // the strip.
+  async _onFirstRender(context, options) {
+    if (typeof super._onFirstRender === 'function') super._onFirstRender(context, options);
+    await this._maybeWarnActiveCombat();
+  }
+
+  async _maybeWarnActiveCombat() {
+    // No running combat → nothing to warn about; writes are already permitted.
+    if (!game?.combat?.started) return;
+    // i18n namespace prefix.
+    const I18N = GMhubActiveLED.I18N;
+    // Prefer the V2 dialog (always present on the v12 minimum).
+    const DialogV2 = foundry?.applications?.api?.DialogV2;
+    // rejectClose:false is MANDATORY on the v12 minimum (its default `true`
+    // THROWS on dismiss); the `.catch(() => false)` is belt-and-suspenders.
+    const proceed = DialogV2
+      ? await DialogV2.confirm({
+          window: { title: game.i18n.localize(`${I18N}.settings.seat-wizard.CombatWarnTitle`) },
+          content: `<p>${game.i18n.localize(`${I18N}.settings.seat-wizard.CombatWarnBody`)}</p>`,
+          modal: true,
+          rejectClose: false
+        }).catch(() => false)
+      : true;
+    if (proceed) {
+      // GM accepted: allow the wizard's identify/blink to POST.
+      this._combatConfirmed = true;
+    } else {
+      // GM declined: the wizard never touched the strip, so don't repaint it
+      // on the way out (that would be a stray POST over the live combat frame).
+      this._restoreOnClose = false;
+      this.close();
+    }
+  }
+
+  // Runs on window close. Cancel any pending test-blink hold, then repaint the
+  // module's canonical frame (unless we're closing because the GM declined the
+  // combat warning). Step 5 extends this to also mark setup complete.
+  async _onClose(options) {
+    if (typeof super._onClose === 'function') super._onClose(options);
+    // Kill an in-flight blink hold so it can't fire a stray restore later.
+    GMhubActiveLED.cancelBlink();
+    // Return the strip to whatever combat currently dictates.
+    if (this._restoreOnClose) GMhubActiveLED.restoreStrip();
+  }
+
+  // ---- Actions ---------------------------------------------------------
+  // Declared `static`; V2 invokes them with `this` bound to the instance.
+
+  // "Back" — capture edits, step down, re-render. No persistence, no reload.
+  static _onBack(event) {
+    // <div> root means no native submit, but guard anyway.
+    event?.preventDefault?.();
+    // Preserve in-flight typing across the re-render.
+    this._captureStep(this.element);
+    // Step down (floored at the first step).
+    if (this._step > 1) this._step -= 1;
+    // Re-render the new step.
+    this.render();
+  }
+
+  // "Next" — capture edits, step up, re-render. No persistence, no reload.
+  static _onNext(event) {
+    event?.preventDefault?.();
+    this._captureStep(this.element);
+    // Step up (capped at the last step).
+    if (this._step < SeatSetupWizard.TOTAL_STEPS) this._step += 1;
+    this.render();
+  }
+
+  // "Finish" — capture edits, persist, close. This step persists only wled-ip
+  // + transport-mode; Steps 3–5 extend _persist.
+  static async _onFinish(event) {
+    event?.preventDefault?.();
+    this._captureStep(this.element);
+    await this._persist();
+    await this.close();
+  }
+
+  // "Test connection" — save the typed address/mode (so verifyController's
+  // getWledUri() sees them), actively probe the controller, and on success
+  // fire a ≥5 s whole-strip white test-blink so the GM sees the rig respond.
+  static async _onTestConnection(event) {
+    event?.preventDefault?.();
+    // Capture the typed address + mode into the working copy first.
+    this._captureStep(this.element);
+    // Non-active GM, or an unconfirmed running combat → no strip I/O at all.
+    if (!this._isActiveGM || !this._combatConfirmed) return;
+    // Persist the typed controller settings so the Step-1 primitives (which
+    // read from settings via getWledUri) probe the address the GM just typed.
+    await this._persistController();
+    // Actively probe the controller (non-throwing; {ok,count,reason}).
+    const result = await GMhubActiveLED.verifyController();
+    if (!result?.ok) {
+      // Surface a reason-specific error toast + inline message; issue no blink.
+      const reason = result?.reason ?? 'offline';
+      this._verify = { ok: false, message: this._verifyMessage(reason) };
+      ui.notifications?.error(this._verify.message);
+      this.render();
+      return;
+    }
+    // Reachable: remember the count, flash the strip white, confirm inline.
+    const count = Number.isInteger(result.count) ? result.count : 0;
+    this._verify = { ok: true, message: this._verifyMessage('ok', count) };
+    GMhubActiveLED.startTestBlink(count);
+    ui.notifications?.info(this._verify.message);
+    this.render();
+  }
+
+  // Map a verifyController reason (or the literal 'ok') to a localized message.
+  _verifyMessage(reason, count) {
+    // i18n namespace prefix.
+    const I18N = GMhubActiveLED.I18N;
+    // reason → message-key suffix.
+    const suffix = {
+      ok: 'VerifyOk',
+      'mixed-content': 'VerifyMixedContent',
+      timeout: 'VerifyTimeout',
+      offline: 'VerifyOffline',
+      'http-status': 'VerifyHttpStatus',
+      'bad-info': 'VerifyBadInfo',
+      'no-endpoint': 'VerifyNoEndpoint'
+    }[reason] ?? 'VerifyOffline';
+    // Full localization key.
+    const full = `${I18N}.settings.seat-wizard.${suffix}`;
+    // Only the success message interpolates the reported LED count.
+    return reason === 'ok'
+      ? game.i18n.format(full, { count })
+      : game.i18n.localize(full);
+  }
+
+  // Persist just the controller settings (used by Test connection and Finish).
+  async _persistController() {
+    // Shorthand for the module class (settings namespace).
+    const S = GMhubActiveLED;
+    await Promise.all([
+      // Store the host/IP (empty string when the GM cleared it).
+      game.settings.set(S.ID, 'wled-ip', this._working.wledIp ?? ''),
+      // Store the transport mode (default 'auto').
+      game.settings.set(S.ID, 'transport-mode', this._working.transportMode ?? 'auto')
+    ]);
+  }
+
+  // Persist everything the wizard owns. This step writes only the controller
+  // settings; Steps 3–5 extend this to also write seat-config, actor-seats,
+  // and setup-complete.
+  async _persist() {
+    await this._persistController();
   }
 }
 
