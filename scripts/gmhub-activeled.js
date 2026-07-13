@@ -599,6 +599,195 @@ class GMhubActiveLED {
     this.httpPost({ on: false });
   }
 
+  // ---- Wizard WLED I/O (identify / test-blink / verify / restore) -------
+  // Hardware-in-the-loop primitives used by the guided seat-setup wizard.
+  // Kept on this class (not the wizard) so the WLED write path lives in one
+  // place, all writes share the active-GM gate below, and each primitive is
+  // headlessly verifiable against wled-mock. None of these are wired into the
+  // combat hooks — they run only from the wizard.
+
+  // Handle for the whole-strip test-blink hold timer (see startTestBlink).
+  // Stored on the class so cancelBlink()/the wizard's _onClose can clear an
+  // in-flight blink and never fire a stray restore after teardown.
+  static _blinkTimer = null;
+
+  // The dedicated "identify" color: solid white. Deliberately distinct from
+  // combat's red "current" / yellow "next" so a seat being identified is
+  // unmistakable on the real strip.
+  static IDENTIFY_RGB = [255, 255, 255];
+
+  /**
+   * Pure builder — the LED frame that lights exactly one seat's inclusive
+   * range and leaves every other LED dark. Mirrors refresh()'s `paint`
+   * closure but takes its `ranges` and `total` from the caller so the wizard
+   * can size the frame from its UNSAVED working edits (buildSeatRanges reads
+   * the persisted config and would truncate a just-typed seat).
+   *
+   *   - `ranges`  parallel array of `{ start, end }` (inclusive) per seat.
+   *   - `total`   length of the produced array (the addressable strip length).
+   *   - `seatIdx` which seat in `ranges` to light.
+   *   - `rgb`     the color triple (defaults to solid white).
+   *
+   * An empty seat (`end < start`), an out-of-range index, or a missing range
+   * yields an all-black array — never throws.
+   */
+  static identifyLedArray(ranges, total, seatIdx, rgb = this.IDENTIFY_RGB) {
+    // Clamp the requested length to a non-negative integer.
+    const n = Math.max(0, Number(total) | 0);
+    // Black canvas of distinct triples (Array.fill would share one reference).
+    const arr = Array.from({ length: n }, () => [0, 0, 0]);
+    // Pull the seat's range; bail (all black) if it's missing.
+    const range = Array.isArray(ranges) ? ranges[seatIdx] : undefined;
+    if (!range) return arr;
+    // Coerce the inclusive bounds; non-finite input → all black.
+    const start = Number(range.start);
+    const end = Number(range.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return arr;
+    // Stamp the color across [start..end], guarding both array ends. When
+    // `end < start` the loop body never runs, so an empty seat stays black.
+    for (let i = Math.max(0, start); i <= end && i < n; i += 1) {
+      // Clone so callers can't alias a single triple across LEDs.
+      arr[i] = Array.isArray(rgb) ? rgb.slice() : [255, 255, 255];
+    }
+    return arr;
+  }
+
+  /**
+   * Light a single seat solid on the real strip (the per-seat "identify"
+   * action). Active-GM-gated: a non-active GM issues zero I/O. Builds the
+   * frame via identifyLedArray and POSTs it through the shared httpPost.
+   */
+  static identifySeat(ranges, total, seatIdx, rgb = this.IDENTIFY_RGB) {
+    // Only the canonical LED driver may write, so two connected GMs can't
+    // fire conflicting frames.
+    if (game.user !== game.users?.activeGM) return;
+    // Assemble the one-seat frame.
+    const ledArray = this.identifyLedArray(ranges, total, seatIdx, rgb);
+    // Push it at full brightness.
+    this.httpPost({ on: true, bri: 255, seg: { i: ledArray } });
+  }
+
+  /**
+   * Whole-strip white "test-blink" so the GM can see the rig respond. Holds
+   * solid white for at least `holdMs` (floored at 5000ms), then recomputes
+   * the module's canonical frame via restoreStrip(). Active-GM-gated.
+   *
+   * `count` is the physical LED count (from verifyController's info.leds.count);
+   * when it is missing or 0 — as the wled-mock reports — the length falls back
+   * to the seat total so the blink still covers the configured strip.
+   */
+  static startTestBlink(count, holdMs = 5000) {
+    // Non-active GM → no I/O, no timer.
+    if (game.user !== game.users?.activeGM) return;
+    // Prefer the reported physical count; fall back to the seat total when it
+    // is missing or 0 (mock reports leds.count:0; real hardware reports true).
+    const n = Number(count) > 0 ? (Number(count) | 0) : this.buildSeatRanges().total;
+    // Solid-white frame of distinct triples.
+    const white = Array.from({ length: n }, () => this.IDENTIFY_RGB.slice());
+    // Fire the blink.
+    this.httpPost({ on: true, bri: 255, seg: { i: white } });
+    // Enforce the >=5s hold regardless of a smaller caller value.
+    const hold = Math.max(5000, Number(holdMs) | 0);
+    // Arm the wizard-owned hold timer; on expiry, restore the canonical frame.
+    this._blinkTimer = setTimeout(() => {
+      // Drop the handle first so a late cancel is a no-op.
+      this._blinkTimer = null;
+      // Return the strip to whatever combat state currently dictates.
+      this.restoreStrip();
+    }, hold);
+  }
+
+  /**
+   * Cancel an in-flight test-blink hold WITHOUT restoring. The wizard calls
+   * this (via _onClose) so a mid-blink close can't fire a stray restore after
+   * teardown; the close path drives its own restoreStrip() explicitly.
+   */
+  static cancelBlink() {
+    // Nothing armed → nothing to do.
+    if (this._blinkTimer) {
+      // Disarm the hold timer.
+      clearTimeout(this._blinkTimer);
+      // Forget the handle.
+      this._blinkTimer = null;
+    }
+  }
+
+  /**
+   * Active reachability probe for the controller step. httpPost swallows all
+   * errors and can't report reachability, so this is a separate,
+   * response-inspecting GET on `<scheme>://<host>/json/info`.
+   *
+   * Non-throwing; returns `{ ok, count?, reason? }`:
+   *   - `{ ok:true, count }`             — 200 with an integer leds.count (0 ok).
+   *   - `{ ok:false, reason:'mixed-content' }` — http target from an https page
+   *      (browser-blocked); detected up front, issues ZERO fetch.
+   *   - `{ ok:false, reason:'timeout' }` — the ~4s abort fired.
+   *   - `{ ok:false, reason:'offline' }` — fetch rejected (DNS/refused/blocked).
+   *   - `{ ok:false, reason:'http-status', status }` — non-2xx response.
+   * Active-GM-gated: a non-active GM issues zero fetch.
+   */
+  static async verifyController() {
+    // Only the canonical driver probes the controller.
+    if (game.user !== game.users?.activeGM) return { ok: false, reason: 'inactive' };
+    // Resolve the endpoint + the effective scheme (both read fresh).
+    const { url, scheme } = this.getWledUri();
+    // Proactive mixed-content pre-check: a browser blocks an http fetch from an
+    // https page as an opaque TypeError (indistinguishable from offline), so
+    // fail up front WITHOUT fetching and steer the GM toward HTTPS.
+    if (scheme === 'http' && window.location?.protocol === 'https:') {
+      return { ok: false, reason: 'mixed-content' };
+    }
+    // No host configured — nothing to probe.
+    if (!url) return { ok: false, reason: 'no-endpoint' };
+    // Arm a ~4s abort so a hung request can't wedge the wizard.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      // The info endpoint is the module's `/json` URL with `/info` appended.
+      const res = await fetch(`${url}/info`, { method: 'GET', signal: controller.signal });
+      // Non-2xx → a live but unhappy endpoint (wrong host root, proxy error…).
+      if (!res.ok) return { ok: false, reason: 'http-status', status: res.status };
+      // Parse the info body and require an integer LED count (0 is valid and
+      // feeds the blink-length fallback).
+      const info = await res.json();
+      const count = info?.leds?.count;
+      if (!Number.isInteger(count)) return { ok: false, reason: 'bad-info' };
+      // Reachable and well-formed.
+      return { ok: true, count };
+    } catch (err) {
+      // An abort (our timeout) is distinguishable from a plain reject; map each.
+      return { ok: false, reason: err?.name === 'AbortError' ? 'timeout' : 'offline' };
+    } finally {
+      // Always disarm the abort timer, success or failure.
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Return the strip to the module's own canonical frame after an identify /
+   * blink (or on wizard close). Rather than snapshotting `/json/state` (which
+   * WLED omits per-LED seg.i from, and wled-mock can't serve), recompute the
+   * exact frame the combat hooks would currently drive — three-way on combat
+   * STATE:
+   *   - no combat            → stopCombat()  (strip off)
+   *   - combat, started      → refresh()     (the current turn's frame)
+   *   - combat, not started  → startCombat() (on + all black)
+   * We branch on `.started`, NOT mere combat presence: an unstarted combat has
+   * `combatant === null` but resolveNextCombatant() can still return turns[0],
+   * so refresh() would wrongly paint the "next" seat — startCombat() is right.
+   * Active-GM-gated.
+   */
+  static restoreStrip() {
+    // Non-active GM → no I/O.
+    if (game.user !== game.users?.activeGM) return;
+    // No encounter at all → power the strip off.
+    if (!game.combat) this.stopCombat();
+    // A running combat → repaint the exact current-turn frame.
+    else if (game.combat.started) this.refresh(game.combat);
+    // Armed-but-unstarted → on + black (NOT a refresh frame).
+    else this.startCombat();
+  }
+
   // ---- Actor → seat assignment dialog ----------------------------------
   // Per-actor mini-form opened from the fist icon in the Actor Directory.
 
