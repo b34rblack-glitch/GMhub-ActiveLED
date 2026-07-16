@@ -197,3 +197,130 @@
     /* Push the footer away from the color-picker block above. */
     margin-top: 0.5em;
 }
+
+/* ---- SeatSetupWizard --------------------------------------------------- *
+ * Layout for the guided setup wizard (SeatSetupWizard). Uses the same
+ * Foundry-native theme vars + fallbacks as the seat-config form above, so it
+ * blends into whatever core theme the GM runs. Each step's blocks are added
+ * to this section as the wizard grows. */
+
+/* Step indicator across the top: the four step names in a row, current one
+ * emphasized. Numbers are added via a CSS counter so the markup stays clean. */
+.gmhub-activeled-seat-wizard-steps {
+    /* Horizontal row of step chips. */
+    display: flex;
+    /* Wrap on narrow windows rather than overflow. */
+    flex-wrap: wrap;
+    /* Even spacing between steps. */
+    gap: 0.5em;
+    /* Reset list defaults. */
+    list-style: none;
+    margin: 0 0 0.75em 0;
+    padding: 0;
+    /* Drives the "1. / 2. …" numbering below. */
+    counter-reset: gmhub-activeled-wizard-step;
+}
+
+/* One step chip. Muted until it is the active step. */
+.gmhub-activeled-seat-wizard-steps li {
+    /* Advance and print the step number. */
+    counter-increment: gmhub-activeled-wizard-step;
+    /* Compact pill. */
+    padding: 0.15em 0.6em;
+    /* Faint frame with a theme-aware fallback. */
+    border: 1px solid var(--color-border-light-tertiary, #999);
+    border-radius: 0.25em;
+    /* Resting steps read as secondary. */
+    opacity: 0.6;
+    /* Keep the label on one line. */
+    white-space: nowrap;
+}
+
+/* Prefix each step label with its 1-based number. */
+.gmhub-activeled-seat-wizard-steps li::before {
+    content: counter(gmhub-activeled-wizard-step) ". ";
+    font-weight: bold;
+}
+
+/* The active step: full opacity and a highlighted frame. */
+.gmhub-activeled-seat-wizard-steps li.active {
+    opacity: 1;
+    font-weight: bold;
+    /* Foundry's "tertiary" accent, falling back to a readable blue. */
+    border-color: var(--color-border-highlight, #ff6600);
+}
+
+/* The step body. Vertical stack with breathing room between fields. */
+.gmhub-activeled-seat-wizard-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    /* Space above the footer. */
+    margin-bottom: 0.75em;
+}
+
+/* Per-step heading. */
+.gmhub-activeled-seat-wizard-heading {
+    margin: 0;
+}
+
+/* The italic explanatory lede under each step heading. */
+.gmhub-activeled-seat-wizard-intro {
+    margin: 0 0 0.5em 0;
+    /* Slightly de-emphasized so it reads as guidance, not a control. */
+    opacity: 0.85;
+    font-style: italic;
+}
+
+/* Row holding the step's strip controls (e.g. Test connection). */
+.gmhub-activeled-seat-wizard-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    /* Let a trailing notice wrap under the button on narrow windows. */
+    flex-wrap: wrap;
+    margin: 0.25em 0;
+}
+
+/* One-line notice shown when the strip controls are disabled (non-active GM). */
+.gmhub-activeled-seat-wizard-notice {
+    margin: 0;
+    /* Muted, theme-aware. */
+    color: var(--color-text-dark-secondary, #666);
+    font-style: italic;
+}
+
+/* Inline connection-test feedback. Base state is neutral; .ok / .bad tint it. */
+.gmhub-activeled-seat-wizard-verify {
+    margin: 0.25em 0 0 0;
+    padding: 0.4em 0.6em;
+    border-radius: 0.25em;
+    /* Neutral frame until a result class lands. */
+    border: 1px solid var(--color-border-light-tertiary, #999);
+}
+
+/* Success: green-ish. */
+.gmhub-activeled-seat-wizard-verify.ok {
+    border-color: #2e7d32;
+    color: var(--color-text-dark-primary, #1b5e20);
+}
+
+/* Failure: warm/red. */
+.gmhub-activeled-seat-wizard-verify.bad {
+    border-color: var(--color-warm-2, #b00);
+    color: var(--color-warm-2, #b00);
+}
+
+/* Footer row: Back on the left, Next/Finish on the right. */
+.gmhub-activeled-seat-wizard-footer {
+    display: flex;
+    gap: 0.5em;
+    margin-top: 0.5em;
+}
+
+/* The forward button always sits at the right edge — an `auto` left margin
+ * pushes it there whether or not a Back button precedes it (step 1 has none). */
+.gmhub-activeled-seat-wizard-footer [data-action="wizardNext"],
+.gmhub-activeled-seat-wizard-footer [data-action="wizardFinish"] {
+    margin-left: auto;
+}

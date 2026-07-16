@@ -1,0 +1,112 @@
+{{!--
+  ===========================================================================
+  File: templates/seat-wizard.hbs
+  ---------------------------------------------------------------------------
+  Handlebars template rendered by the SeatSetupWizard class
+  (scripts/gmhub-activeled.js).
+
+  Purpose:
+    First-run guided onboarding. A single template gated by an internal
+    `_step` counter (1 Controller · 2 Seats · 3 Players · 4 Confirm) with a
+    shared Back / Next / Finish footer. The root is a <div> (NOT a <form>),
+    so the buttons are all type="button" and never trigger a native submit —
+    the wizard persists manually in the Finish action.
+
+  Template context (from SeatSetupWizard#_prepareContext):
+    step / isController / isSeats / isPlayers / isConfirm  Which step renders.
+    canBack / canNext / canFinish                          Footer button visibility.
+    wledIp / transportIs{Auto,Http,Https}                  Controller field values.
+    isActiveGM                                             Enables the strip controls.
+    verifyMessage / verifyOk / verifyBad                   Inline connection feedback.
+    i18n                                                   Localization keys.
+  ===========================================================================
+--}}
+{{!-- Layout root for ApplicationV2 (a <div>, per DEFAULT_OPTIONS.tag). --}}
+<div class="gmhub-activeled-seat-wizard-root">
+
+  {{!-- Step indicator: the four steps, current one marked `active`. --}}
+  <ol class="gmhub-activeled-seat-wizard-steps">
+    <li class="{{#if isController}}active{{/if}}">{{localize i18n.stepController}}</li>
+    <li class="{{#if isSeats}}active{{/if}}">{{localize i18n.stepSeats}}</li>
+    <li class="{{#if isPlayers}}active{{/if}}">{{localize i18n.stepPlayers}}</li>
+    <li class="{{#if isConfirm}}active{{/if}}">{{localize i18n.stepConfirm}}</li>
+  </ol>
+
+  {{!-- Body: only the block matching the current step renders. --}}
+  <section class="gmhub-activeled-seat-wizard-body">
+
+    {{#if isController}}
+    {{!-- Step 1 — Controller: address + transport, then Test connection. --}}
+    <h2 class="gmhub-activeled-seat-wizard-heading">{{localize i18n.controllerTitle}}</h2>
+    <p class="gmhub-activeled-seat-wizard-intro">{{localize i18n.controllerIntro}}</p>
+
+    {{!-- WLED host/IP. Reuses the module's existing address label + hint. --}}
+    <div class="form-group">
+      <label>{{localize i18n.addressLabel}}</label>
+      <div class="form-fields">
+        <input type="text"
+               name="wled-ip"
+               value="{{wledIp}}"
+               placeholder="192.168.1.50" />
+      </div>
+      <p class="notes">{{localize i18n.addressHint}}</p>
+    </div>
+
+    {{!-- Transport-mode selector (Auto / HTTP / HTTPS). `selected` is driven
+          by the precomputed transportIs* booleans (no `eq` helper needed). --}}
+    <div class="form-group">
+      <label>{{localize i18n.transportLabel}}</label>
+      <div class="form-fields">
+        <select name="transport-mode">
+          <option value="auto" {{#if transportIsAuto}}selected{{/if}}>{{localize i18n.transportAuto}}</option>
+          <option value="http" {{#if transportIsHttp}}selected{{/if}}>{{localize i18n.transportHttp}}</option>
+          <option value="https" {{#if transportIsHttps}}selected{{/if}}>{{localize i18n.transportHttps}}</option>
+        </select>
+      </div>
+    </div>
+
+    {{!-- Strip controls. Only the active LED driver may probe/flash the strip;
+          everyone else sees the button disabled with a one-line notice. --}}
+    <div class="gmhub-activeled-seat-wizard-controls">
+      {{#if isActiveGM}}
+      <button type="button" data-action="testConnection">
+        <i class="fa-solid fa-plug"></i> {{localize i18n.testConnection}}
+      </button>
+      {{else}}
+      <button type="button" disabled>
+        <i class="fa-solid fa-plug"></i> {{localize i18n.testConnection}}
+      </button>
+      <p class="gmhub-activeled-seat-wizard-notice">{{localize i18n.notActiveGm}}</p>
+      {{/if}}
+    </div>
+
+    {{!-- Inline connection feedback from the last Test connection click. --}}
+    {{#if verifyMessage}}
+    <p class="gmhub-activeled-seat-wizard-verify {{#if verifyOk}}ok{{/if}}{{#if verifyBad}}bad{{/if}}">
+      {{verifyMessage}}
+    </p>
+    {{/if}}
+    {{/if}}
+
+  </section>
+
+  {{!-- Shared footer: Back / Next / Finish. All type="button" — the <div>
+        root means none of them native-submit. --}}
+  <footer class="form-footer gmhub-activeled-seat-wizard-footer">
+    {{#if canBack}}
+    <button type="button" data-action="wizardBack">
+      <i class="fa-solid fa-arrow-left"></i> {{localize i18n.back}}
+    </button>
+    {{/if}}
+    {{#if canNext}}
+    <button type="button" data-action="wizardNext">
+      {{localize i18n.next}} <i class="fa-solid fa-arrow-right"></i>
+    </button>
+    {{/if}}
+    {{#if canFinish}}
+    <button type="button" data-action="wizardFinish">
+      <i class="fa-solid fa-check"></i> {{localize i18n.finish}}
+    </button>
+    {{/if}}
+  </footer>
+</div>
