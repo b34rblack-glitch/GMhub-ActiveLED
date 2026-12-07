@@ -63,6 +63,10 @@ class GMhubActiveLED {
   static DEFAULT_COLOR_CURRENT = '#ff0000';
   // Default color (yellow) used to light the seat of the *next* combatant.
   static DEFAULT_COLOR_NEXT = '#ffff00';
+  // Default color for seats lit manually through the public API (e.g. a
+  // Stream Deck key) when the caller doesn't pass one. Violet, not white,
+  // so it reads against the table's mood lighting.
+  static DEFAULT_COLOR_SEAT = '#9b5cff';
 
   // Called once from the Foundry `init` hook. Currently only needs to
   // register settings, but kept as a separate method so future init-time
@@ -70,6 +74,10 @@ class GMhubActiveLED {
   static initialize() {
     // Register every world-scoped setting and the seat-config menu entry.
     this.registerSettings();
+    // Publish the public API (see the "Manual seats" section and README) so
+    // other modules — GMhub Stream Deck first — can light seats.
+    const mod = game.modules.get(this.ID);
+    if (mod) mod.api = this.buildApi();
   }
 
   // ---- Settings ---------------------------------------------------------
@@ -195,6 +203,20 @@ class GMhubActiveLED {
       type: String,
       // Defaults to yellow.
       default: this.DEFAULT_COLOR_NEXT
+    });
+
+    // Seats lit manually through the public API (Stream Deck keys etc.),
+    // plus the WLED state captured just before the first one was lit so
+    // clearSeats() can put the mood lighting back. World-scoped so every
+    // client's combat refresh() composes the same frame.
+    //   { seats: { "<seatIdx>": "#rrggbb" }, snapshot: <WLED state>|null }
+    game.settings.register(this.ID, 'manual-seats', {
+      scope: 'world',
+      config: false,
+      type: Object,
+      default: { seats: {}, snapshot: null },
+      // Let other modules (on every client) react, e.g. to update key art.
+      onChange: () => Hooks.callAll(`${this.ID}.seatsChanged`, this.getSeats())
     });
 
     // Register the menu entry that opens the seat-configuration form.
@@ -607,6 +629,9 @@ class GMhubActiveLED {
       for (let i = start; i <= end && i < total; i += 1) ledArray[i] = color;
     };
 
+    // Manually lit seats go underneath, so combat colors always win on a
+    // seat that is both manually lit and current/next.
+    this.paintManualSeats(ledArray, ranges, total);
     // Paint "next" first so that if a single seat is both the current
     // and the next (e.g. one-combatant combat), "current" overwrites it.
     paint(nextSeat, nextColor);
@@ -622,9 +647,11 @@ class GMhubActiveLED {
   // turn yet".
   static startCombat() {
     // Determine how many LEDs to clear.
-    const { total } = this.buildSeatRanges();
+    const { total, ranges } = this.buildSeatRanges();
     // Build a black frame of the addressable length.
     const off = Array.from({ length: total }, () => [0, 0, 0]);
+    // Keep any manually lit seats visible through combat start.
+    this.paintManualSeats(off, ranges, total);
     // Push the all-black frame to WLED.
     this.httpPost({ on: true, bri: 255, seg: { i: off } });
   }
@@ -632,8 +659,181 @@ class GMhubActiveLED {
   // Called on `deleteCombat`. Power the strip off entirely so the table
   // returns to its pre-combat appearance.
   static stopCombat() {
+    // Manually lit seats outlive combat: show just those instead of going dark.
+    if (this.hasManualSeats()) {
+      this.renderManualSeats();
+      return;
+    }
     // WLED accepts `{ on: false }` to cut output without changing config.
     this.httpPost({ on: false });
+  }
+
+  // ---- Manual seats (public API) -----------------------------------------
+  // Lets other modules light seats on demand (GMhub Stream Deck "Seat
+  // Light" keys). Each seat is an independent toggle; any mix can be lit.
+  // While seats are lit the rest of the strip is dark (same as combat).
+  // clearSeats() restores the WLED state captured before the first seat
+  // was lit, i.e. whatever mood preset/effect was running.
+
+  /** Build the object exposed as `game.modules.get('gmhub-activeled').api`. */
+  static buildApi() {
+    return {
+      apiVersion: 1,
+      getSeats: () => this.getSeats(),
+      setSeat: (index, opts) => this.setSeat(index, opts),
+      toggleSeat: (index, color) => this.toggleSeat(index, color),
+      clearSeats: () => this.clearSeats()
+    };
+  }
+
+  /** Current manual-seat record (never null). */
+  static getManualState() {
+    const raw = game.settings.get(this.ID, 'manual-seats') ?? {};
+    const seats = raw.seats && typeof raw.seats === 'object' ? raw.seats : {};
+    return { seats: { ...seats }, snapshot: raw.snapshot ?? null };
+  }
+
+  /** True when at least one seat is lit manually. */
+  static hasManualSeats() {
+    return Object.keys(this.getManualState().seats).length > 0;
+  }
+
+  /**
+   * Every configured seat with its manual state:
+   * `[{ index, name, start, end, lit, color }]` (`color` null when unlit).
+   */
+  static getSeats() {
+    const cfg = game.settings.get(this.ID, 'seat-config') ?? {};
+    const seats = Array.isArray(cfg.seats) ? cfg.seats : [];
+    const lit = this.getManualState().seats;
+    return seats.map((raw, index) => {
+      const { name, start, end } = this.normalizeSeat(raw, index);
+      const color = lit[index] ?? null;
+      return { index, name, start, end, lit: color !== null, color };
+    });
+  }
+
+  /** Paint manually lit seats into an LED frame in place. */
+  static paintManualSeats(ledArray, ranges, total) {
+    const { seats } = this.getManualState();
+    for (const [key, hex] of Object.entries(seats)) {
+      const range = ranges[Number(key)];
+      if (!range) continue;
+      const rgb = this.hexToRgb(hex);
+      for (let i = range.start; i <= range.end && i < total; i += 1) ledArray[i] = rgb;
+    }
+  }
+
+  /** Push the frame for "manual seats only" (no combat running). */
+  static renderManualSeats() {
+    const { total, ranges } = this.buildSeatRanges();
+    const ledArray = Array.from({ length: total }, () => [0, 0, 0]);
+    this.paintManualSeats(ledArray, ranges, total);
+    this.httpPost({ on: true, bri: 255, seg: { i: ledArray } });
+  }
+
+  /** Re-draw whatever should be on the strip right now. */
+  static renderCurrent() {
+    if (game.combat?.started) this.refresh(game.combat);
+    else if (game.combat) this.startCombat();
+    else if (this.hasManualSeats()) this.renderManualSeats();
+  }
+
+  /**
+   * Read WLED's full state (`/json/state`) so it can be restored later.
+   * Non-throwing: returns null on any failure (restore then falls back to
+   * the module's own frame / strip off).
+   */
+  static async fetchWledState() {
+    const { url } = this.getWledUri();
+    if (!url) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(`${url}/state`, { method: 'GET', signal: controller.signal });
+      return res.ok ? await res.json() : null;
+    } catch (err) {
+      console.warn(`${this.ID} | could not read WLED state for restore:`, err?.message ?? err);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Turn a captured `/json/state` back into a POST body. Drops read-only /
+   * one-shot keys and unfreezes segments so the saved effect animates again
+   * (per-LED `seg.i` writes leave the segment frozen on newer WLED).
+   */
+  static restorePayload(snapshot) {
+    const { ps, pl, nl, udpn, lor, ...rest } = snapshot ?? {};
+    if (Array.isArray(rest.seg)) rest.seg = rest.seg.map((seg) => ({ ...seg, frz: false }));
+    return rest;
+  }
+
+  /** Throw unless the caller may write world settings. */
+  static assertGM() {
+    if (!game.user?.isGM) throw new Error(`${this.ID} | only a GM can change seat lights`);
+  }
+
+  /** Validate a seat index against the seat config; returns the integer. */
+  static assertSeat(index) {
+    const n = Number(index);
+    const count = (game.settings.get(this.ID, 'seat-config')?.seats ?? []).length;
+    if (!Number.isInteger(n) || n < 0 || n >= count) {
+      throw new Error(`${this.ID} | seat ${index} does not exist (configured seats: 0–${count - 1})`);
+    }
+    return n;
+  }
+
+  /**
+   * Light or unlight one seat.
+   * @param {number} index  seat index as in the seat config (0-based).
+   * @param {{on?: boolean, color?: string}} [opts]  `on` defaults to true;
+   *   `color` "#rrggbb", defaults to the seat's current color or violet.
+   * @returns {Promise<object[]>} getSeats() after the change.
+   */
+  static async setSeat(index, { on = true, color } = {}) {
+    this.assertGM();
+    const seat = this.assertSeat(index);
+    const state = this.getManualState();
+    const wasEmpty = Object.keys(state.seats).length === 0;
+    if (on) state.seats[seat] = color || state.seats[seat] || this.DEFAULT_COLOR_SEAT;
+    else delete state.seats[seat];
+    const isEmpty = Object.keys(state.seats).length === 0;
+    if (wasEmpty && !isEmpty) state.snapshot = await this.fetchWledState();
+    if (isEmpty) return this.clearSeats();
+    await game.settings.set(this.ID, 'manual-seats', state);
+    this.renderCurrent();
+    return this.getSeats();
+  }
+
+  /**
+   * Flip one seat. When turning on, uses `color` (or violet); when a lit
+   * seat is toggled with a *different* color it is recolored, not cleared.
+   * @returns {Promise<object[]>} getSeats() after the change.
+   */
+  static async toggleSeat(index, color) {
+    const seat = this.assertSeat(index);
+    const current = this.getManualState().seats[seat];
+    const turnOff = current && (!color || current.toLowerCase() === String(color).toLowerCase());
+    return this.setSeat(seat, { on: !turnOff, color });
+  }
+
+  /**
+   * Unlight every manual seat and put the strip back: the combat frame if
+   * combat is running, else the WLED state captured before the first seat
+   * was lit (the mood lighting), else strip off.
+   * @returns {Promise<object[]>} getSeats() after the change.
+   */
+  static async clearSeats() {
+    this.assertGM();
+    const { snapshot } = this.getManualState();
+    await game.settings.set(this.ID, 'manual-seats', { seats: {}, snapshot: null });
+    if (game.combat) this.renderCurrent();
+    else if (snapshot) this.httpPost(this.restorePayload(snapshot));
+    else this.httpPost({ on: false });
+    return this.getSeats();
   }
 
   // ---- Wizard WLED I/O (identify / test-blink / verify / restore) -------
