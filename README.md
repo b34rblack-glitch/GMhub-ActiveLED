@@ -80,6 +80,34 @@ Nothing else to do — just run combat as usual:
 
 Only the GM's session talks to the controller, so it works the same no matter how many players are connected.
 
+## Lighting seats on demand (Stream Deck & macros)
+
+Besides combat, any seat can be lit by hand — for example from a
+[GMhub Stream Deck](https://github.com/b34rblack-glitch/GMhub-StreamDeck)
+"Seat Light" key, or from a macro. Each seat is an independent toggle, so you
+can light any mix (say seats 2, 3 and 6). While seats are lit, the rest of the
+strip is dark, just like during combat. **Clearing** the seats puts the strip
+back exactly as it was before the first seat was lit (your WLED mood preset or
+effect). If combat is running, combat colors win on the current / next seat and
+the manual seats stay lit around them; when combat ends they're still lit.
+
+> If something else (e.g. Home Assistant) changes the WLED mood *while* seats
+> are lit, clearing restores the mood from *before* — re-apply the new one.
+
+From a macro (GM only):
+
+```js
+const led = game.modules.get("gmhub-activeled").api;
+await led.toggleSeat(3, "#ff4400");     // light seat 3 orange (or turn it off if it already is)
+await led.setSeat(6, { on: true });      // light seat 6 in the default violet
+await led.setSeat(6, { on: false });     // turn seat 6 off
+await led.clearSeats();                  // all off + restore mood lighting
+led.getSeats();                          // [{ index, name, start, end, lit, color }]
+Hooks.on("gmhub-activeled.seatsChanged", (seats) => console.log(seats));
+```
+
+Seat numbers are the same as in **Configure seats** (starting at 0).
+
 ## Troubleshooting
 
 **The lights don't respond when combat starts.**
