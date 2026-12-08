@@ -2013,6 +2013,17 @@ Hooks.once('init', () => {
   GMhubActiveLED.initialize();
 });
 
+// Foundry v14's settings window shows a settings-menu `label` verbatim
+// (name/hint are still localized), so the "Configure seats" / "Run setup
+// wizard" buttons rendered raw i18n keys. Translations are ready at
+// `i18nInit`, so localize the two menu labels in place there.
+Hooks.once('i18nInit', () => {
+  for (const key of ['seat-config-menu', 'seat-wizard-menu']) {
+    const menu = game.settings.menus.get(`${GMhubActiveLED.ID}.${key}`);
+    if (menu?.label) menu.label = game.i18n.localize(menu.label);
+  }
+});
+
 // `ready` fires once when the world has finished loading. Settings are
 // readable and writable, players are connected, etc.
 Hooks.once('ready', async () => {
